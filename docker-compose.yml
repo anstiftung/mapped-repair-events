@@ -2,6 +2,7 @@ services:
   php-fpm:
     build: .
     container_name: rep.php
+    restart: unless-stopped
     working_dir: /app
     user: ${CURRENT_UID}
     networks:
@@ -21,7 +22,7 @@ services:
   database-dev:
     image: mariadb:10.11
     container_name: rep.database.dev
-    restart: always
+    restart: unless-stopped
     volumes:
       - rep_db:/var/lib/mysql
     env_file:
@@ -36,7 +37,7 @@ services:
   database-test:
     image: mariadb:10.11
     container_name: rep.database.test
-    restart: always
+    restart: unless-stopped
     tmpfs: /var/lib/mysql:exec,size=512M #smaller size (eg. 256M) lead to failing tests
     ports:
       - '3331:3306'
@@ -52,7 +53,7 @@ services:
      - database-dev
     image: phpmyadmin/phpmyadmin
     container_name: rep.phpmyadmin-dev
-    restart: always
+    restart: unless-stopped
     ports:
      - '8122:80'
     environment:
@@ -69,7 +70,7 @@ services:
      - database-test
     image: phpmyadmin/phpmyadmin
     container_name: rep.phpmyadmin-test
-    restart: always
+    restart: unless-stopped
     ports:
      - '8123:80'
     environment:
