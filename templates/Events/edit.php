@@ -52,7 +52,6 @@ $this->element('addScript', ['script' =>
         if ($isEditMode && $events[0]->series_uid) {
             echo $this->Form->hidden('series.scope', ['value' => $seriesEditScope]);
             echo '<div class="event-series-edit-scope">';
-                echo '<p>' . h('Dieser Termin ist Teil einer Terminserie: ' . $seriesDescription) . '</p>';
                 if ($seriesEditScope === EventsController::EDIT_SCOPE_FUTURE_SERIES_EVENTS) {
                     $futureEventsLabel = $seriesFutureEventsCount . ' ' . ($seriesFutureEventsCount === 1 ? 'Termin' : 'Termine');
                     echo '<p>Du bearbeitest <b>diesen und alle zukünftigen Termine</b> der Terminserie (' . $futureEventsLabel . '). Das Datum kann dabei nicht geändert werden.</p>';

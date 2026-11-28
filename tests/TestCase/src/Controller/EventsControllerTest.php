@@ -138,7 +138,7 @@ class EventsControllerTest extends AppTestCase
         $this->assertResponseContains('<input type="hidden" name="series[scope]" value="event">');
         $this->assertResponseContains('Du bearbeitest <b>nur diesen Termin</b> der Terminserie.');
         $this->assertResponseNotContains('name="series[rhythm]"');
-        $this->assertResponseContains('Dieser Termin ist Teil einer Terminserie: jeden Monat (2. Samstag), bis 31.03.2041');
+        $this->assertResponseNotContains('Teil einer Terminserie');
 
         $this->get(Configure::read('AppConfig.htmlHelper')->urlEventEdit($events[0]->uid) . '?scope=future_series_events');
         $this->assertResponseOk();
@@ -158,7 +158,7 @@ class EventsControllerTest extends AppTestCase
         $this->assertResponseNotContains('name="series[scope]"');
     }
 
-    public function testWeeklySeriesDescriptionAppearsInEditScopeBox(): void
+    public function testWeeklySeriesDescriptionAppearsInMyEvents(): void
     {
         $this->loginAsOrga();
         $settings = $this->seriesSettings();
@@ -168,12 +168,6 @@ class EventsControllerTest extends AppTestCase
             'referer' => '/', $this->seriesEventData(), 'series' => $settings,
         ]);
         $this->assertResponseCode(302);
-        $table = $this->getTableLocator()->get('Events');
-        $events = $table->find()->where(['series_uid IS NOT' => null])->orderBy(['datumstart' => 'ASC'])->all()->toList();
-        $this->get(Configure::read('AppConfig.htmlHelper')->urlEventEdit($events[0]->uid));
-        $this->assertResponseOk();
-        $formXpath = $this->getResponseXpath();
-        $this->assertSame('Dieser Termin ist Teil einer Terminserie: jede 2. Woche (Mittwoch und Donnerstag), bis 31.03.2041', $formXpath->evaluate('string(//div[@class="event-series-edit-scope"]/p[1])'));
         $this->get(Configure::read('AppConfig.htmlHelper')->urlMyEvents());
         $this->assertResponseOk();
         $this->assertResponseContains('title="Dieser Termin ist Teil einer Terminserie: jede 2. Woche (Mittwoch und Donnerstag), bis 31.03.2041"');

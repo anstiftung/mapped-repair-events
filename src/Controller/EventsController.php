@@ -466,8 +466,6 @@ class EventsController extends AppController
 
         $seriesEditScope = self::EDIT_SCOPE_EVENT;
         if ($event->series_uid) {
-            $series = $this->fetchTable('EventSeries')->get($event->series_uid);
-            $this->set('seriesDescription', $series->description);
             $this->set('seriesFutureEventsCount', $this->Event->findFutureSeriesEvents($event)->count());
             $requestedScope = $this->request->is('get')
                 ? $this->request->getQuery('scope')
