@@ -12,7 +12,8 @@ $this->element('addScript', ['script' =>
 ]);
 
 $workshopUidToOpen = $this->Html->getKeyFromRefererParams('workshop-uid', $this->request->getQuery('refererParams', ''));
-if ($workshops->count() == 1) {
+// without workshop-uid in refererParams the first workshop is opened
+if ($workshopUidToOpen === 0 && $workshops->count() > 0) {
     $workshopUidToOpen = $workshops->items()->first()->uid;
 }
 if ($workshopUidToOpen > 0) {
@@ -181,9 +182,10 @@ if (Configure::read('AppConfig.statisticsEnabled')) {
                                         echo '<td class="icon">';
                                         echo $this->Html->link(
                                                '<i class="far fa-trash-alt fa-border"></i>',
-                                               'javascript:void(0)',
+                                               'javascript:void(0);',
                                                   [
                                                       'title' => 'Termin löschen',
+                                                      'data-url' => $this->Html->urlEventDelete($event->uid, 'workshop-uid=' . $event->workshop_uid),
                                                       'escape' => false,
                                                       'class' => 'delete-event',
                                                       'data-event-uid' => $event->uid,
@@ -204,12 +206,13 @@ if (Configure::read('AppConfig.statisticsEnabled')) {
                                     <?php
                                         echo '<td class="icon">';
                                         if (!$event->datumstart->isPast()) {
+                                            $editUrl = $this->Html->urlEventEdit($event->uid, 'workshop-uid=' . $event->workshop_uid);
                                             echo $this->Html->link(
-                                                   '<i class="far fa-edit fa-border"></i>',
-                                                                    $this->Html->urlEventEdit($event->uid),
-                                                                        ['title' => 'Termin bearbeiten', 'escape' => false]
-                                                                        + ($event->series_uid ? ['data-edit-event-series' => '1'] : [])
-                                                );
+                                                '<i class="far fa-edit fa-border"></i>',
+                                                $event->series_uid ? 'javascript:void(0);' : $editUrl,
+                                                ['title' => 'Termin bearbeiten', 'escape' => false]
+                                                + ($event->series_uid ? ['data-edit-event-series' => '1', 'data-url' => $editUrl] : [])
+                                            );
                                         }
                                         echo '</td>';
                                     ?>

@@ -188,7 +188,7 @@ class EventsControllerTest extends AppTestCase
         $this->assertStringContainsString('sort=datumstart', $xpath->evaluate('string(//th[text()="TS"]/preceding-sibling::th[1]/a/@href)'));
         $this->assertSame('icon', $xpath->evaluate('string(//th[text()="TS"]/@class)'));
         $this->assertSame(3.0, $xpath->evaluate('count(//td[@class="icon"]/i[contains(@class,"event-series-indicator")])'));
-        $this->assertSame(3.0, $xpath->evaluate('count(//a[@data-edit-event-series])'));
+        $this->assertSame(3.0, $xpath->evaluate('count(//a[@data-edit-event-series and @href="javascript:void(0);" and starts-with(@data-url,"/termine/edit/")])'));
         $this->assertGreaterThan(0, $xpath->evaluate('count(//a[contains(@href,"/termine/edit/") and not(@data-edit-event-series)])'));
         $this->assertSame(3.0, $xpath->evaluate('count(//a[@class="delete-event" and @data-event-series="1"])'));
         $this->assertSame(0.0, $xpath->evaluate('count(//a[contains(@class,"delete-link")])'));
@@ -769,6 +769,35 @@ class EventsControllerTest extends AppTestCase
         $this->get(Configure::read('AppConfig.htmlHelper')->urlEventDelete($event->uid));
         $this->assertRedirect('/');
         $this->assertEquals(APP_ON, $table->get($event->uid)->status);
+    }
+
+    public function testMyEventsKeepsWorkshopOpenAfterEditAndDelete(): void
+    {
+        $this->createSeriesThroughForm();
+        $htmlHelper = Configure::read('AppConfig.htmlHelper');
+        $table = $this->getTableLocator()->get('Events');
+        $event = $table->find()->where(['series_uid IS NOT' => null])->firstOrFail();
+        $refererParams = '?refererParams=workshop-uid%3D' . $event->workshop_uid;
+
+        // without refererParams the first workshop is opened
+        $this->get($htmlHelper->urlMyEvents());
+        $this->assertResponseContains("openToggleLinkByIdAndScrollToElement('workshop-uid-");
+        $this->get($htmlHelper->urlMyEvents() . $refererParams);
+        $this->assertResponseContains("openToggleLinkByIdAndScrollToElement('workshop-uid-" . $event->workshop_uid . "')");
+        $xpath = $this->getResponseXpath();
+        // links opening a popup: url only in data-url (ctrl-click must not open it)
+        $this->assertSame(1.0, $xpath->evaluate('count(//a[@data-edit-event-series and @href="javascript:void(0);" and @data-url="' . $htmlHelper->urlEventEdit($event->uid) . $refererParams . '"])'));
+        $this->assertSame(1.0, $xpath->evaluate('count(//a[contains(@class,"delete-event") and @href="javascript:void(0);" and @data-url="' . $htmlHelper->urlEventDelete($event->uid) . $refererParams . '"])'));
+
+        // edit: referer (save / cancel) contains refererParams
+        $this->configRequest(['headers' => ['Referer' => $htmlHelper->urlMyEvents()]]);
+        $this->get($htmlHelper->urlEventEdit($event->uid, 'workshop-uid=' . $event->workshop_uid));
+        $this->assertSame($htmlHelper->urlMyEvents() . $refererParams, $this->getResponseXpath()->evaluate('string(//input[@name="referer"]/@value)'));
+
+        // delete: redirect contains refererParams
+        $this->configRequest(['headers' => ['Referer' => $htmlHelper->urlMyEvents()]]);
+        $this->post($htmlHelper->urlEventDelete($event->uid, 'workshop-uid=' . $event->workshop_uid), ['scope' => 'single']);
+        $this->assertRedirect($htmlHelper->urlMyEvents() . $refererParams);
     }
 
     private function getResponseXpath(): \DOMXPath

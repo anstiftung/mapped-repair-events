@@ -968,12 +968,13 @@ MappedRepairEvents.Helper = {
                 calEvent += '<div class="deleteEvent">';
                 const isSeriesOccurrence = ev.isSeriesOccurrence || ev.series_uid;
                 if (ev.isPast == '0') {
-                    const seriesEditAttribute = isSeriesOccurrence ? ' data-edit-event-series="1"' : '';
-                    calEvent += '<a class="editEvent button" href="/termine/edit/'+ev.uid+'"'+seriesEditAttribute+'>'+stringEditEvent+'</a>';
+                    // links which open a popup have no href: ctrl-click must not open the url without the popup
+                    const editAttributes = isSeriesOccurrence ? 'href="javascript:void(0);" data-edit-event-series="1" data-url="/termine/edit/'+ev.uid+'"' : 'href="/termine/edit/'+ev.uid+'"';
+                    calEvent += '<a class="editEvent button" '+editAttributes+'>'+stringEditEvent+'</a>';
                 }
                 calEvent += '<a class="dupEvent button" href="/termine/duplicate/'+ev.uid+'">'+stringDuplicateEvent+'</a>';
                 if (ev.isPast == '0') {
-                    calEvent += '<a class="delEvent delete-event button gray" href="/termine/delete/'+ev.uid+'" data-event-uid="'+ev.uid+'" data-event-series="'+(isSeriesOccurrence ? '1' : '0')+'">'+stringDeleteEvent+'</a>';
+                    calEvent += '<a class="delEvent delete-event button gray" href="javascript:void(0);" data-url="/termine/delete/'+ev.uid+'" data-event-uid="'+ev.uid+'" data-event-series="'+(isSeriesOccurrence ? '1' : '0')+'">'+stringDeleteEvent+'</a>';
                 }
                 calEvent += '</div>';
                 calEvent += '<div class="sc"></div><br />';
@@ -1042,7 +1043,7 @@ MappedRepairEvents.Helper = {
     bindEditEventSeriesLinks : function() {
         $(document).on('click', 'a[data-edit-event-series]', function(event) {
             event.preventDefault();
-            const url = new URL(this.href);
+            const url = new URL($(this).data('url'), window.location.origin);
             const eventUid = url.pathname.split('/').pop();
             MappedRepairEvents.Helper.getFutureSeriesEventsLabel(eventUid).then(function(countLabel) {
                 return Swal.fire({
@@ -1070,12 +1071,12 @@ MappedRepairEvents.Helper = {
     bindDeleteEventButton : function() {
         $(document).off('click.deleteEvent').on('click.deleteEvent', 'a.delete-event', function(event) {
             event.preventDefault();
-            MappedRepairEvents.Helper.confirmDeleteEvent($(this).data('event-uid'), $(this).data('event-series') == 1);
+            // data-url can contain refererParams (e.g. workshop-uid) to redirect to the same view after deleting
+            MappedRepairEvents.Helper.confirmDeleteEvent($(this).data('event-uid'), $(this).data('event-series') == 1, $(this).data('url'));
         });
     },
 
-    confirmDeleteEvent : function(eventUid, isSeriesOccurrence) {
-        const url = '/termine/delete/' + eventUid;
+    confirmDeleteEvent : function(eventUid, isSeriesOccurrence, url) {
         if (isSeriesOccurrence) {
             MappedRepairEvents.Helper.getFutureSeriesEventsLabel(eventUid).then(function(countLabel) {
                 return Swal.fire({
@@ -1102,10 +1103,14 @@ MappedRepairEvents.Helper = {
         }
         Swal.fire({
             ...MappedRepairEvents.Helper.getSwalDefaultProps(),
-            html: 'Soll dieser Termin wirklich gelöscht werden?<br />Achtung: Das Löschen kann nicht rückgängig gemacht werden!',
-            confirmButtonText: 'Ja',
+            title: 'Soll dieser Termin wirklich gelöscht werden?',
+            text: 'Achtung: Das Löschen kann nicht rückgängig gemacht werden.',
+            confirmButtonText: 'Ja, diesen Termin löschen',
             closeButtonAriaLabel: 'Dialog schließen',
             focusConfirm: false,
+            customClass: {
+                confirmButton: 'event-delete-button',
+            },
         }).then(function(result) {
             if (result.isConfirmed) {
                 document.location.href = url;

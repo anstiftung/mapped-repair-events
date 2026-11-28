@@ -207,18 +207,20 @@ class AppController extends Controller
 
     public function getReferer(): string
     {
-        $referer = $this->request->getData('referer') ?? $_SERVER['HTTP_REFERER'] ?? '/';
+        $referer = $this->request->getData('referer') ?? $this->request->getEnv('HTTP_REFERER') ?? '/';
         $referer = $this->addRefererParamsToUrl($referer);
         return $referer;
     }
 
     public function addRefererParamsToUrl(string $url): string
     {
-        if ($this->getRequest()->getQuery('refererParams')) {
+        $refererParams = $this->getRequest()->getQuery('refererParams');
+        if (is_string($refererParams) && $refererParams !== '') {
+            $refererParams = 'refererParams=' . urlencode($refererParams);
             if (!str_contains($url, 'refererParams=')) {
-                $url .= (str_contains($url, '?') ? '&' : '?') . 'refererParams=' . $this->getRequest()->getQuery('refererParams');
+                $url .= (str_contains($url, '?') ? '&' : '?') . $refererParams;
             } else {
-                $url = preg_replace('/refererParams=[^&]*/', 'refererParams=' . $this->getRequest()->getQuery('refererParams'), $url);
+                $url = (string)preg_replace('/refererParams=[^&]*/', $refererParams, $url);
             }
         }
         return $url;

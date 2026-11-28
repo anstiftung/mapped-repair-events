@@ -436,10 +436,11 @@ if ($showDeleteLink && !isset($deleteLinkElement)) {
                     }
                     echo '<td class="icon">';
                     $hasSeries = isset($editMethod['seriesField']) && !empty($object[$editMethod['seriesField']]);
-                    echo $this->Html->link('<i class="far fa-edit fa-border"></i>', $this->Html->$editMethodUrl($editUid, $anchor), [
+                    $editUrl = $this->Html->$editMethodUrl($editUid, $anchor);
+                    echo $this->Html->link('<i class="far fa-edit fa-border"></i>', $hasSeries ? 'javascript:void(0);' : $editUrl, [
                         'title' => 'bearbeiten',
                         'escape' => false,
-                    ] + ($hasSeries ? ['data-edit-event-series' => '1'] : []));
+                    ] + ($hasSeries ? ['data-edit-event-series' => '1', 'data-url' => $editUrl] : []));
                     echo '</td>';
                 }
 

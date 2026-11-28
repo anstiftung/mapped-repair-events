@@ -9,6 +9,7 @@ echo $this->Html->link(
     [
         'class' => 'delete-event',
         'data-event-uid' => $object->uid,
+        'data-url' => $this->Html->urlEventDelete($object->uid),
         'data-event-series' => !empty($object->series_uid) ? '1' : '0',
         'title' => 'löschen',
         'escape' => false,
