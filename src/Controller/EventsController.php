@@ -617,8 +617,11 @@ class EventsController extends AppController
                     $data['uid'] = $events[0]->uid;
                     $editData = $data;
                 }
-                $event = clone($events[0]);
-                $patchedEvents[] = $this->Event->patchEntity($event, $data);
+                $event = $this->Event->patchEntity(clone($events[0]), $data);
+                if ($isEditMode) {
+                    $event->clearUnchangedDirtyFields();
+                }
+                $patchedEvents[] = $event;
             }
 
             $original = $events[0];
@@ -708,16 +711,22 @@ class EventsController extends AppController
     {
         $changes = array_intersect_key($data, array_flip($edited->getDirty()));
         unset($changes['uid'], $changes['workshop_uid'], $changes['renotify']);
+        if ($edited->isLocationChanged()) {
+            // address and geo data belong together: take over the complete location
+            $changes = array_merge($changes, $edited->extract([...Event::ADDRESS_FIELDS, ...Event::GEO_FIELDS]));
+        }
         if ($changes === []) {
             return [$edited];
         }
 
         $validationFields = ['uid', 'workshop_uid', 'datumstart', 'uhrzeitstart', 'uhrzeitend', 'ort', 'zip', 'strasse', 'status'];
         $events = [$edited];
-        $members = $this->Event->findFutureSeriesEvents($original)->where(['Events.uid !=' => $original->uid]);
+        // associations have to be loaded: otherwise their original value is unknown and changes are not detected
+        $members = $this->Event->findFutureSeriesEvents($original)->where(['Events.uid !=' => $original->uid])->contain(['Categories']);
         foreach ($members as $member) {
             $memberData = $changes + $member->extract($validationFields);
             $this->Event->patchEntity($member, $memberData);
+            $member->clearUnchangedDirtyFields();
             $events[] = $member;
         }
 

@@ -13,6 +13,7 @@ use App\Model\Entity\EventSeries;
 use Cake\Event\EventInterface;
 use Cake\TestSuite\EmailTrait;
 use Cake\Controller\Controller;
+use App\Test\Fixture\CategoriesFixture;
 use App\Test\Mock\GeoServiceMock;
 use App\Test\TestCase\AppTestCase;
 use Cake\TestSuite\StringCompareTrait;
@@ -109,7 +110,7 @@ class EventsControllerTest extends AppTestCase
             'uhrzeitstart' => '14:00', 'uhrzeitend' => '17:00',
             'strasse' => 'Teststrasse 1', 'zip' => '10115', 'ort' => 'Berlin', 'land' => 'de',
             'use_custom_coordinates' => '1', 'lat' => '52.520008', 'lng' => '13.404954',
-            'status' => APP_ON, 'categories' => ['_ids' => [87]],
+            'status' => APP_ON, 'categories' => ['_ids' => [CategoriesFixture::MAIN_CATEGORY_ID_ELECTRO]],
         ];
     }
 
@@ -314,6 +315,136 @@ class EventsControllerTest extends AppTestCase
         }
         $this->assertSame('2020-01-01', $table->get($events[0]->uid)->datumstart->format('Y-m-d'));
         $this->assertSame('Individuelle Beschreibung', $table->get($events[2]->uid)->eventbeschreibung);
+    }
+
+    public function testFollowingScopeOnlyOverwritesChangedFields(): void
+    {
+        $this->createSeriesThroughForm();
+        $table = $this->getTableLocator()->get('Events');
+        $events = $table->find()->where(['series_uid IS NOT' => null])->orderBy(['datumstart' => 'ASC'])->all()->toList();
+        $table->updateAll(['image' => $events[1]->uid . '.jpg', 'veranstaltungsort' => 'Individueller Raum'], ['uid' => $events[1]->uid]);
+        $eventsCategoriesTable = $this->getTableLocator()->get('EventsCategories');
+        $eventsCategoriesTable->saveOrFail($eventsCategoriesTable->newEntity(['event_uid' => $events[2]->uid, 'category_id' => CategoriesFixture::MAIN_CATEGORY_ID_THREE_D_REPAIR]));
+
+        // submit the rendered form with only the start time changed
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlEventEdit($events[0]->uid) . '?scope=future_series_events');
+        $data = $this->getRenderedFormData();
+        $data[0]['uhrzeitstart'] = '15:00';
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlEventEdit($events[0]->uid), $data);
+        $this->assertResponseCode(302);
+
+        foreach ($events as $event) {
+            $this->assertSame('15:00', $table->get($event->uid)->uhrzeitstart->format('H:i'));
+        }
+        $member = $table->get($events[1]->uid);
+        $this->assertSame($events[1]->uid . '.jpg', $member->image);
+        $this->assertSame('Individueller Raum', $member->veranstaltungsort);
+        $categoryIds = array_column($table->get($events[2]->uid, contain: ['Categories'])->categories, 'id');
+        sort($categoryIds);
+        $this->assertSame([CategoriesFixture::MAIN_CATEGORY_ID_ELECTRO, CategoriesFixture::MAIN_CATEGORY_ID_THREE_D_REPAIR], $categoryIds);
+        $categoryIds = array_column($table->get($events[1]->uid, contain: ['Categories'])->categories, 'id');
+        $this->assertSame([CategoriesFixture::MAIN_CATEGORY_ID_ELECTRO], $categoryIds);
+    }
+
+    public function testFollowingScopeKeepsIndividuallyChangedTimeOfOccurrence(): void
+    {
+        $this->createSeriesThroughForm();
+        $table = $this->getTableLocator()->get('Events');
+        $events = $table->find()->where(['series_uid IS NOT' => null])->orderBy(['datumstart' => 'ASC'])->all()->toList();
+        $htmlHelper = Configure::read('AppConfig.htmlHelper');
+
+        // 1. change the time of a single occurrence
+        $this->get($htmlHelper->urlEventEdit($events[1]->uid) . '?scope=event');
+        $data = $this->getRenderedFormData();
+        $data[0]['uhrzeitstart'] = '15:00';
+        $this->post($htmlHelper->urlEventEdit($events[1]->uid), $data);
+        $this->assertResponseCode(302);
+
+        // 2. change the description of this and all future occurrences
+        $this->get($htmlHelper->urlEventEdit($events[0]->uid) . '?scope=future_series_events');
+        $data = $this->getRenderedFormData();
+        $data[0]['eventbeschreibung'] = 'Neue Beschreibung';
+        $this->post($htmlHelper->urlEventEdit($events[0]->uid), $data);
+        $this->assertResponseCode(302);
+
+        foreach ($events as $index => $event) {
+            $saved = $table->get($event->uid);
+            $this->assertSame('Neue Beschreibung', $saved->eventbeschreibung);
+            $this->assertSame($index === 1 ? '15:00' : '14:00', $saved->uhrzeitstart->format('H:i'));
+        }
+    }
+
+    public function testFollowingScopeChangesCategories(): void
+    {
+        $this->createSeriesThroughForm();
+        $table = $this->getTableLocator()->get('Events');
+        $events = $table->find()->where(['series_uid IS NOT' => null])->orderBy(['datumstart' => 'ASC'])->all()->toList();
+        $editUrl = Configure::read('AppConfig.htmlHelper')->urlEventEdit($events[1]->uid);
+        $this->get($editUrl . '?scope=future_series_events');
+        $data = $this->getRenderedFormData();
+        $data[0]['categories']['_ids'] = [(string)CategoriesFixture::MAIN_CATEGORY_ID_THREE_D_REPAIR];
+        $this->post($editUrl, $data);
+        $this->assertResponseCode(302);
+        foreach ($events as $index => $event) {
+            $categoryIds = array_column($table->get($event->uid, contain: ['Categories'])->categories, 'id');
+            $this->assertSame([$index >= 1 ? CategoriesFixture::MAIN_CATEGORY_ID_THREE_D_REPAIR : CategoriesFixture::MAIN_CATEGORY_ID_ELECTRO], $categoryIds, 'event ' . $index);
+        }
+    }
+
+    public function testFollowingScopeTakesOverGeoDataOnlyWithChangedLocation(): void
+    {
+        $this->createSeriesThroughForm();
+        $table = $this->getTableLocator()->get('Events');
+        $events = $table->find()->where(['series_uid IS NOT' => null])->orderBy(['datumstart' => 'ASC'])->all()->toList();
+        // geo data from an earlier geocoding (GeoServiceMock returns 52.520008 / 13.404954 / province 1)
+        $table->updateAll(['use_custom_coordinates' => false, 'lat' => 50.1, 'lng' => 10.1, 'province_id' => 2], ['series_uid' => $events[0]->series_uid]);
+        $table->updateAll(['strasse' => 'Andere Strasse 2', 'lat' => 48.1, 'lng' => 11.1, 'province_id' => 3], ['uid' => $events[1]->uid]);
+        $editUrl = Configure::read('AppConfig.htmlHelper')->urlEventEdit($events[0]->uid);
+
+        // location unchanged: geo data is not recalculated
+        $this->get($editUrl . '?scope=future_series_events');
+        $data = $this->getRenderedFormData();
+        $data[0]['uhrzeitstart'] = '15:00';
+        $this->post($editUrl, $data);
+        $this->assertResponseCode(302);
+        $this->assertSame([50.1, 10.1, 2], array_values($table->get($events[0]->uid)->extract(['lat', 'lng', 'province_id'])));
+        $this->assertSame(['Andere Strasse 2', 48.1, 11.1, 3], array_values($table->get($events[1]->uid)->extract(['strasse', 'lat', 'lng', 'province_id'])));
+
+        // location changed: complete location is taken over
+        $this->get($editUrl . '?scope=future_series_events');
+        $data = $this->getRenderedFormData();
+        $data[0]['zip'] = '10117';
+        $this->post($editUrl, $data);
+        $this->assertResponseCode(302);
+        foreach ($events as $event) {
+            $this->assertSame(['Teststrasse 1', '10117', 52.520008, 13.404954, 1], array_values($table->get($event->uid)->extract(['strasse', 'zip', 'lat', 'lng', 'province_id'])));
+        }
+    }
+
+    /**
+     * values of the rendered event edit form (like a browser submit)
+     * @return array<string|int, mixed>
+     */
+    private function getRenderedFormData(): array
+    {
+        $xpath = $this->getResponseXpath();
+        $pairs = [];
+        foreach ($xpath->query('//form[@id="eventEditForm"]//*[@name and not(@disabled)]') ?: [] as $element) {
+            if (!$element instanceof \DOMElement || $element->tagName === 'button') {
+                continue;
+            }
+            if (in_array($element->getAttribute('type'), ['checkbox', 'radio'], true) && !$element->hasAttribute('checked')) {
+                continue;
+            }
+            $value = match ($element->tagName) {
+                'select' => $xpath->evaluate('string(.//option[@selected]/@value)', $element),
+                'textarea' => $element->textContent,
+                default => $element->getAttribute('value'),
+            };
+            $pairs[] = urlencode($element->getAttribute('name')) . '=' . urlencode((string)$value);
+        }
+        parse_str(implode('&', $pairs), $data);
+        return $data;
     }
 
     public function testFollowingScopeCopiesImageForEachOccurrence(): void
