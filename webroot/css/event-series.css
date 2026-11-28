@@ -128,8 +128,9 @@
     border: 0;
 }
 #eventEditForm .event-series .series-weekday-options { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+#eventEditForm .event-series .series-weekday-options label::after { content: none; }
 #eventEditForm .event-series .series-weekly-days > .input { row-gap: 4px; }
-#eventEditForm .event-series #series-weekdays-error { grid-column: 2; margin: 0; }
+#eventEditForm .event-series .input > .error-message { grid-column: 2; margin: 0; }
 #eventEditForm .event-series .series-weekly-days .checkbox { width: auto; flex: 0 0 auto; }
 #eventEditForm .event-series .series-weekly-days .checkbox label {
     display: inline-flex;
@@ -191,6 +192,6 @@
     #eventEditForm .event-series .radio > label:not(:first-child),
     #eventEditForm .event-series .input.select > .checkbox { grid-column: 1; }
     #eventEditForm .event-series .input > label { max-width: 100%; }
-    #eventEditForm .event-series #series-weekdays-error { grid-column: 1; }
+    #eventEditForm .event-series .input > .error-message { grid-column: 1; }
     #eventEditForm .event-series .series-preview-list { grid-template-columns: minmax(0, 1fr); }
 }

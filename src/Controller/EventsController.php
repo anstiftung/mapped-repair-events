@@ -736,9 +736,14 @@ class EventsController extends AppController
         $eventSeriesTable = $this->fetchTable('EventSeries');
         $events = [$original];
         $error = null;
+        $fieldErrors = EventSeries::getRequiredFieldErrors($settings);
+        $this->set('seriesFieldErrors', $fieldErrors);
         try {
             if (empty($data['datumstart'])) {
                 throw new InvalidArgumentException('Bitte trage ein Datum ein.');
+            }
+            if ($fieldErrors !== []) {
+                throw new InvalidArgumentException((string)reset($fieldErrors));
             }
             $settings['start'] = (new DateTime($data['datumstart']))->format('Y-m-d');
             $seriesEnd = (string)($settings['end'] ?? '');
@@ -812,6 +817,10 @@ class EventsController extends AppController
             $events = $this->seriesFormEvents($original, $data);
             if (empty($data['datumstart']) && $error === 'Bitte trage ein Datum ein.') {
                 $events[0]->setError('datumstart', ['required' => $error]);
+                $error = null;
+            }
+            // errors are shown at the fields
+            if (in_array($error, $fieldErrors, true)) {
                 $error = null;
             }
         }

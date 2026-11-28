@@ -240,6 +240,18 @@ MappedRepairEvents.Helper = {
         var previewTimeout;
         var schedulePreview = function() {
             clearTimeout(previewTimeout);
+            var incomplete = Array.from(section.querySelectorAll('select[required]:not(:disabled)')).some(function(select) {
+                return select.value === '';
+            }) || !section.querySelector('.series-weekly-days').hidden && !section.querySelector('.series-weekday-options input:checked');
+            if (incomplete) {
+                if (request) {
+                    request.abort();
+                }
+                var output = section.querySelector('#event-series-preview');
+                output.replaceChildren();
+                output.setAttribute('aria-busy', 'false');
+                return;
+            }
             if (checked('enabled')) {
                 previewTimeout = setTimeout(preview, 400);
             }
@@ -249,13 +261,24 @@ MappedRepairEvents.Helper = {
                 updateExcluded();
                 return;
             }
+            // remove error message of a required field as soon as it is filled
+            var field = event.target.closest('.input.error');
+            if (field && event.target.tagName === 'SELECT' && event.target.value !== '') {
+                field.classList.remove('error');
+                event.target.classList.remove('form-error');
+                field.querySelector('.error-message').remove();
+            }
+            if (event.target.closest('.series-weekday-options') && section.querySelector('.series-weekday-options input:checked')) {
+                section.querySelector('#series-weekdays-error').hidden = true;
+                section.querySelector('.series-weekday-options').setAttribute('aria-invalid', 'false');
+            }
             update();
             schedulePreview();
         });
         $(form).on('change', '#0-datumstart', schedulePreview);
         $(form).on('event-dates-changed', update);
         update();
-        if (checked('enabled') && !section.querySelector('.series-preview-list')) {
+        if (checked('enabled') && !section.querySelector('#event-series-preview .series-preview-list, #event-series-preview .error-message')) {
             schedulePreview();
         }
     },

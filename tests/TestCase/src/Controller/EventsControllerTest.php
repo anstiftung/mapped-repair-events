@@ -228,11 +228,10 @@ class EventsControllerTest extends AppTestCase
         // rhythms and defaults
         $this->assertSame(3, substr_count($body, '<option value="monthly-'));
         $this->assertSame(2, substr_count($body, '<option value="weekly-'));
-        $this->assertResponseContains('<option value="monthly-1" selected="selected">Jeden Monat</option>');
-        $this->assertResponseContains('<option value="1" selected="selected">1.</option>');
-        $this->assertResponseContains('<option value="SA" selected="selected">Samstag</option>');
-        $this->assertSame('SA', $xpath->evaluate('string(//input[@name="series[weekdays][]" and @checked]/@value)'));
-        $this->assertSame(1.0, $xpath->evaluate('count(//input[@name="series[weekdays][]" and @checked])'));
+        foreach (['series-rhythm', 'series-monthly-rules-0-position', 'series-monthly-rules-0-weekday'] as $id) {
+            $this->assertSame(1.0, $xpath->evaluate('count(//select[@id="' . $id . '" and @required]/option[@value="" and @selected and .="Bitte auswählen..."])'));
+        }
+        $this->assertSame(0.0, $xpath->evaluate('count(//input[@name="series[weekdays][]" and @checked])'));
         $this->assertSame(Date::now()->addYears(1)->format('d.m.Y'), $xpath->evaluate('string(//input[@name="series[end]" and contains(@class,"datepicker-input")]/@value)'));
     }
 
@@ -740,6 +739,30 @@ class EventsControllerTest extends AppTestCase
             $formXpath = $this->getResponseXpath();
             $this->assertSame(1.0, $formXpath->evaluate('count(//*[@id="series-weekdays-error" and not(@hidden) and contains(.,"' . EventSeries::ERROR_WEEKDAYS_REQUIRED . '")]/preceding-sibling::div[contains(@class,"series-weekday-options") and @aria-invalid="true"])'));
             $this->assertSame(0.0, $formXpath->evaluate('count(//*[@id="event-series-preview"]//*[contains(@class,"error-message")])'));
+            $this->assertSame(3, $this->getTableLocator()->get('Events')->find()->count());
+        }
+    }
+
+    public function testSeriesRequiredFieldErrorsAppearBelowFields(): void
+    {
+        $this->loginAsOrga();
+        $cases = [
+            [['rhythm' => ''], ['series-rhythm' => EventSeries::ERROR_RHYTHM_REQUIRED]],
+            [['monthly_rules' => [['position' => '', 'weekday' => '']]], [
+                'series-monthly-rules-0-position' => EventSeries::ERROR_MONTHLY_POSITION_REQUIRED,
+                'series-monthly-rules-0-weekday' => EventSeries::ERROR_MONTHLY_WEEKDAY_REQUIRED,
+            ]],
+        ];
+        foreach ($cases as [$emptySettings, $expectedErrors]) {
+            $this->post(Configure::read('AppConfig.htmlHelper')->urlEventNew(2), [
+                'referer' => '/', $this->seriesEventData(), 'series' => array_replace($this->seriesSettings(), $emptySettings),
+            ]);
+            $this->assertResponseOk();
+            $xpath = $this->getResponseXpath();
+            foreach ($expectedErrors as $id => $message) {
+                $this->assertSame(1.0, $xpath->evaluate('count(//div[contains(@class,"input") and contains(@class,"error")][select[@id="' . $id . '"]]/div[@class="error-message" and .="' . $message . '"])'));
+            }
+            $this->assertSame(0.0, $xpath->evaluate('count(//*[@id="event-series-preview"]//*[contains(@class,"error-message")])'));
             $this->assertSame(3, $this->getTableLocator()->get('Events')->find()->count());
         }
     }

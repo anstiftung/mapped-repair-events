@@ -29,6 +29,12 @@ class EventSeries extends Entity
 {
     public const string ERROR_WEEKDAYS_REQUIRED = 'Bitte wähle mindestens einen Wochentag.';
 
+    public const string ERROR_RHYTHM_REQUIRED = 'Bitte wähle eine Wiederholung aus.';
+
+    public const string ERROR_MONTHLY_POSITION_REQUIRED = 'Bitte wähle eine Position im Monat aus.';
+
+    public const string ERROR_MONTHLY_WEEKDAY_REQUIRED = 'Bitte wähle einen Wochentag aus.';
+
     public const array FREQUENCIES = ['monthly', 'weekly'];
 
     public const array MONTHLY_POSITIONS = [1, 2, 3, 4, -1];
@@ -94,6 +100,37 @@ class EventSeries extends Entity
         }
 
         return new self($fields);
+    }
+
+    /**
+     * errors of empty required form fields - keyed by field name (relative to "series")
+     * @param array<string, mixed> $settings
+     * @return array<string, string>
+     */
+    public static function getRequiredFieldErrors(array $settings): array
+    {
+        $rhythm = $settings['rhythm'] ?? '';
+        if (!is_string($rhythm) || $rhythm === '') {
+            return ['rhythm' => self::ERROR_RHYTHM_REQUIRED];
+        }
+        $errors = [];
+        if (str_starts_with($rhythm, 'monthly-')) {
+            $rules = $settings['monthly_rules'] ?? [];
+            $rule = is_array($rules) ? ($rules[0] ?? []) : [];
+            $rule = is_array($rule) ? $rule : [];
+            if (($rule['position'] ?? '') === '') {
+                $errors['monthly_rules.0.position'] = self::ERROR_MONTHLY_POSITION_REQUIRED;
+            }
+            if (($rule['weekday'] ?? '') === '') {
+                $errors['monthly_rules.0.weekday'] = self::ERROR_MONTHLY_WEEKDAY_REQUIRED;
+            }
+        } elseif (str_starts_with($rhythm, 'weekly-')) {
+            $weekdays = $settings['weekdays'] ?? [];
+            if (!is_array($weekdays) || array_filter($weekdays) === []) {
+                $errors['weekdays'] = self::ERROR_WEEKDAYS_REQUIRED;
+            }
+        }
+        return $errors;
     }
 
     protected function _getDescription(): string
@@ -199,7 +236,7 @@ class EventSeries extends Entity
     private static function validateMonthlyRule(mixed $position, mixed $weekday): void
     {
         if (!in_array($position, self::MONTHLY_POSITIONS, true) || !is_string($weekday) || !isset(self::WEEKDAY_FIELDS[$weekday])) {
-            throw new InvalidArgumentException('Bitte wähle für jede Monatsregel eine gültige Position und einen Wochentag.');
+            throw new InvalidArgumentException('Bitte wähle Position im Monat und Wochentag aus.');
         }
     }
 
