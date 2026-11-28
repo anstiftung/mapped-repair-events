@@ -981,9 +981,6 @@ MappedRepairEvents.Helper = {
 
             calEvent += ( ev.image ? '<div itemprop="image" class="imgevent"><img src="/files/uploadify/events/thumbs-100/'+ev.image+'"></div>' : '' );
             calEvent += '<div class="eventtitel" itemprop="name">'+ev.eventname+'</div>';
-            if (ev.seriesDescription) {
-                calEvent += '<div class="event-series-info"><i class="fa fa-repeat" aria-hidden="true"></i> Wiederkehrender Termin: '+ev.seriesDescription+'</div>';
-            }
             calEvent += '<div itemprop="address" itemscope itemtype="http://schema.org/PostalAddress"><span itemprop="streetAddress">'+ev.strasse+'</span>, <span itemprop="postalCode"> '+ev.zip+'</span> <span itemprop="addressLocality">'+ev.ort+'</span>, <span itemprop="addressCountry">'+ev.land+'</span></div>';
             calEvent += '<div>'+ev.veranstaltungsort+'</div>';
             calEvent += '<meta itemprop="startDate" content="'+ev.datumstart_formatted+'T'+MappedRepairEvents.Helper.niceTime(ev.uhrzeitstart_formatted)+'" />';
