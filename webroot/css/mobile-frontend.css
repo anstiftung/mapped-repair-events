@@ -504,7 +504,7 @@
     }
     #eventEditForm .input.checkbox label,
     #workshopEditForm .input.checkbox label {
-       padding-left: 0px;
+       margin-left: 0px;
     }
     #eventEditForm, div.admin div.edit .error-message,
     #workshopEditForm div.admin div.edit .error-message {

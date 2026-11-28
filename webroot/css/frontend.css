@@ -765,8 +765,9 @@ div.admin div.edit.column-1 label,
 div.admin div.edit.column-2 label {
     width: 150px ! important;
 }
+/* only the checkbox and its text are clickable, not the empty space next to it */
 div.admin div.edit .checkbox label {
-    width: 100% ! important;
+    width: auto ! important;
 }
 div.admin div.edit.column-2 textarea,
 div.admin div.edit.column-2 .input input {
@@ -826,16 +827,15 @@ div.admin div.edit.column-1 textarea {
 
 #eventEditForm .input.checkbox label,
 #workshopEditForm .input.checkbox label {
-    padding-left: 105px;
-    width: 317px;
+    margin-left: 105px;
+    width: auto;
     line-height: 26px;
 }
 #eventEditForm .input.checkbox label {
-    padding-left: 95px;
+    margin-left: 95px;
 }
 #eventEditForm label[for="0-renotify"] {
-    padding-left: 0 ! important;
-    width: 100% ! important;
+    margin-left: 0 ! important;
 }
 #eventEditForm .input.checkbox input,
 #workshopEditForm .input.checkbox input {
@@ -864,9 +864,11 @@ body.users .profile .input.textarea.is-private {
 body.users .profile .small-textarea .input.textarea.is-private {
     width: 465px;
 }
+/* width auto: only the checkbox and its text are clickable - margin keeps the former position (label width was 116px) */
 body.users .profile label.private {
   float: right;
-  margin: 0;
+  margin: 0 56px 0 0;
+  width: auto;
 }
 body.users .profile .categories-checkbox-wrapper label.private {
   float: left;
