@@ -1050,7 +1050,7 @@ MappedRepairEvents.Helper = {
                     title: 'Dieser Termin ist Teil einer Terminserie',
                     showDenyButton: true,
                     confirmButtonText: 'Nur diesen Termin bearbeiten',
-                    denyButtonText: 'Alle zukünftigen Termine der Terminserie bearbeiten' + countLabel,
+                    denyButtonText: 'Diesen und alle zukünftigen Termine bearbeiten' + countLabel,
                     denyButtonColor: 'var(--theme-color-a)',
                     closeButtonAriaLabel: 'Dialog schließen',
                     focusConfirm: false,
@@ -1084,7 +1084,7 @@ MappedRepairEvents.Helper = {
                     text: 'Achtung: Das Löschen kann nicht rückgängig gemacht werden.',
                     showDenyButton: true,
                     confirmButtonText: 'Nur diesen Termin löschen',
-                    denyButtonText: 'Alle zukünftigen Termine der Terminserie löschen' + countLabel,
+                    denyButtonText: 'Diesen und alle zukünftigen Termine löschen' + countLabel,
                     closeButtonAriaLabel: 'Dialog schließen',
                     focusConfirm: false,
                     customClass: {
