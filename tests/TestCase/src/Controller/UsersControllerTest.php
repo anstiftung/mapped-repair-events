@@ -198,6 +198,27 @@ class UsersControllerTest extends AppTestCase
 
     }
 
+    public function testActivateWithStatusOkDoesNotLogin(): void
+    {
+        // already activated users carry confirm = STATUS_OK
+        $usersTable = $this->getTableLocator()->get('Users');
+        $usersTable->updateAll(['confirm' => User::STATUS_OK], ['uid' => 1]);
+
+        $this->get('/users/activate/' . User::STATUS_OK);
+        $this->assertResponseOk();
+        $this->assertSessionNotHasKey('Auth');
+        $this->assertNoRedirect();
+        $this->assertMailCount(0);
+    }
+
+    public function testActivateWithInvalidCodeDoesNotLogin(): void
+    {
+        $this->get('/users/activate/' . md5('not-existing'));
+        $this->assertResponseOk();
+        $this->assertSessionNotHasKey('Auth');
+        $this->assertMailCount(0);
+    }
+
     public function testRegisterValidationsEmail(): void
     {
         $this->post(

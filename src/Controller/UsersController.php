@@ -541,6 +541,13 @@ class UsersController extends AppController
             return null;
         }
 
+        // only real activation codes (md5) are accepted - never the "activated" marker
+        $activationCode = (string) $this->request->getParam('pass')['0'];
+        if ($activationCode === User::STATUS_OK || !preg_match('/^[a-f0-9]{32}$/', $activationCode)) {
+            $this->AppFlash->setFlashError(__('Invalid activation code.'));
+            return null;
+        }
+
         $conditions = [
             'Users.status >= ' . APP_OFF
         ];
@@ -548,7 +555,8 @@ class UsersController extends AppController
         /** @var \App\Model\Table\UsersTable */
         $usersTable = $this->getTableLocator()->get('Users');
         $user = $usersTable->find('all', conditions: array_merge($conditions, [
-            'Users.confirm' => $this->request->getParam('pass')['0']
+            'Users.confirm' => $activationCode,
+            'Users.confirm !=' => User::STATUS_OK,
         ]))->first();
 
         if (empty($user)) {
