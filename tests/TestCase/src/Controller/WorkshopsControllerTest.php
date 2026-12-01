@@ -142,6 +142,28 @@ class WorkshopsControllerTest extends AppTestCase
 
     }
 
+    public function testApplyAsUserFormRenders(): void
+    {
+        $this->loginAsRepairhelper();
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopApplicationUser());
+        $this->assertResponseOk();
+
+        $this->loginAsAdmin();
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopApplicationUser());
+        $this->assertResponseOk();
+    }
+
+    public function testApplyIsNotReachableAsAction(): void
+    {
+        $this->loginAsRepairhelper();
+        $this->post('/workshops/apply/users_workshops/user_uid/Users/3', [
+            'users_workshops' => [
+                'workshop_uid' => 2,
+            ],
+        ]);
+        $this->assertResponseCode(404);
+    }
+
     public function testAddWorkshopWithCustomCoordinates(): void
     {
 
