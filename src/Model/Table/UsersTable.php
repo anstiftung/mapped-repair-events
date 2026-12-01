@@ -91,6 +91,18 @@ class UsersTable extends AppRootTable
         ]);
     }
 
+    /**
+     * @return array<string, array<string, bool>>
+     */
+    public function getAssociatedForUserForms(): array
+    {
+        return [
+            'Groups' => ['onlyIds' => true],
+            'Categories' => ['onlyIds' => true],
+            'Skills' => ['onlyIds' => true],
+        ];
+    }
+
     public function getDefaultPrivateFields(): string
     {
         return 'lastname,email,street,zip,phone,additional_contact';
@@ -163,15 +175,21 @@ class UsersTable extends AppRootTable
     {
         $validator->add('groups', 'checkForAllowedGroups', [
             'rule' => function($value, $context) use ($groups, $multiple): bool {
-                $result = false;
-                if (!is_array($value['_ids'])) {
+                $ids = $value['_ids'] ?? null;
+                if (!is_array($ids) || empty($ids)) {
                     return false;
                 }
-                if ($multiple && count($value['_ids']) > 1) {
-                    $result = true;
+                if (!$multiple && count($ids) > 1) {
+                    return false;
                 }
-                $result = in_array($value['_ids'][0], array_keys($groups));
-                return $result;
+                // every submitted group must be allowed, not only the first one
+                $allowedGroupIds = array_map('strval', array_keys($groups));
+                foreach ($ids as $id) {
+                    if (!is_scalar($id) || !in_array((string) $id, $allowedGroupIds, true)) {
+                        return false;
+                    }
+                }
+                return true;
             },
             'message' => ($multiple ? 'Deine Rollen sind' : 'Deine Rolle ist') . ' nicht gültig. Bitte wähle mindestens eine Rolle aus.'
         ]);
@@ -492,7 +510,10 @@ class UsersTable extends AppRootTable
         ]);
         $user->revertPrivatizeData();
         $data = ['password' => $newPassword];
-        $entity = $this->patchEntity($user, $data, ['validate' => false]);
+        $entity = $this->patchEntity($user, $data, [
+            'validate' => false,
+            'accessibleFields' => ['password' => true],
+        ]);
         $this->save($entity);
         return $newPassword;
     }

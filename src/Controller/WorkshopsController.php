@@ -1063,17 +1063,34 @@ class WorkshopsController extends AppController
         return $workshop->users[0];
     }
 
-    public function apply(string $relationTable, string $foreignKey, string $model, int $userUid): ?Response
+    public function applyAsUser(): ?Response
     {
+
+        $metaTags = [
+            'title' => 'Mitmachen'
+        ];
+        $this->set('metaTags', $metaTags);
+
+        // admins can apply in the name of another user
+        $userUid = $this->isLoggedIn() ? $this->loggedUser->uid : 0;
+        if ($this->isAdmin() && $this->request->getData('users_workshops.user_uid') > 0) {
+            $userUid = (int) $this->request->getData('users_workshops.user_uid');
+        }
+
+        if ($this->isAdmin()) {
+            $this->User = $this->getTableLocator()->get('Users');
+            $this->set('usersForDropdown', $this->User->getForDropdown());
+        }
+
         if (! empty($this->request->getData())) {
 
-            $workshopUid = (int) $this->request->getData($relationTable.'.workshop_uid');
+            $workshopUid = (int) $this->request->getData('users_workshops.workshop_uid');
 
             if ($workshopUid <= 0) {
                 throw new NotFoundException('wrong parameters');
             }
 
-            $query = 'REPLACE INTO ' . $relationTable . ' (' . $foreignKey . ', workshop_uid, created) VALUES(:userUid, :workshopUid, NOW());';
+            $query = 'REPLACE INTO users_workshops (user_uid, workshop_uid, created) VALUES(:userUid, :workshopUid, NOW());';
             $params = [
                 'workshopUid' => $workshopUid,
                 'userUid' => $userUid,
@@ -1083,17 +1100,15 @@ class WorkshopsController extends AppController
 
             // immediately approve relation, if done by admin
             if ($this->isAdmin()) {
-                $query = 'UPDATE ' . $relationTable . ' SET approved = NOW() WHERE workshop_uid = :workshopUid AND user_uid = :userUid';
+                $query = 'UPDATE users_workshops SET approved = NOW() WHERE workshop_uid = :workshopUid AND user_uid = :userUid';
                 $workshopsTable->getConnection()->getDriver()->prepare($query)->execute($params);
             }
 
-            $userModel = Inflector::pluralize($model);
-            $this->set('userModel', $userModel);
-            $um = $this->getTableLocator()->get($userModel);
+            $usersTable = $this->getTableLocator()->get('Users');
             $subject = 'Anfrage zur Mitarbeit bei deiner Initiative';
-            $user = $um->find('all', conditions: [
-                $userModel . '.uid' => $userUid,
-                $userModel . '.status > ' => APP_DELETED,
+            $user = $usersTable->find('all', conditions: [
+                'Users.uid' => $userUid,
+                'Users.status > ' => APP_DELETED,
             ])->first();
             if ($user instanceof User) {
                 $user->revertPrivatizeData();
@@ -1120,7 +1135,6 @@ class WorkshopsController extends AppController
                 $email->setSubject($subject)
                     ->setViewVars([
                     'user' => $user,
-                    'userModel' => $userModel,
                     'workshop' => $workshop,
                 ]);
 
@@ -1142,8 +1156,7 @@ class WorkshopsController extends AppController
                 $message = 'Die Zuordnung wurde erstellt und ist bereits bestätigt. Es wurden <b>keine</b> E-Mails versendet.';
             }
             $this->AppFlash->setFlashMessage($message);
-            $redirectUrlMethod = 'urlUserWorkshopApplication' . Inflector::singularize($userModel);
-            return $this->redirect(Configure::read('AppConfig.htmlHelper')->$redirectUrlMethod());
+            return $this->redirect(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopApplicationUser());
         }
 
         $this->User = $this->getTableLocator()->get('Users');
@@ -1176,29 +1189,6 @@ class WorkshopsController extends AppController
 
         $this->set('workshopsForDropdown', $workshopsForDropdown);
         return null;
-    }
-
-    public function applyAsUser(): void
-    {
-
-        $metaTags = [
-            'title' => 'Mitmachen'
-        ];
-        $this->set('metaTags', $metaTags);
-
-        // admins can apply in the name of another user
-        $userUid = $this->isLoggedIn() ? $this->loggedUser->uid : 0;
-        if ($this->isAdmin() && $this->request->getData('users_workshops.user_uid') > 0) {
-            $userUid = (int) $this->request->getData('users_workshops.user_uid');
-        }
-
-        $this->apply('users_workshops', 'user_uid', 'Users', $userUid);
-
-        if ($this->isAdmin()) {
-            $this->User = $this->getTableLocator()->get('Users');
-            $this->set('usersForDropdown', $this->User->getForDropdown());
-        }
-
     }
 
     public function verwalten(): void

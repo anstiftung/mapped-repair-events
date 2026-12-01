@@ -16,6 +16,19 @@ class User extends Entity implements IdentityInterface
     
     protected array $_virtual = ['name'];
 
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => true,
+        'uid' => false,
+        'password' => false,
+        'confirm' => false,
+        'status' => false,
+        'created' => false,
+        'modified' => false,
+    ];
+
     public function __construct(array $properties = [], array $options = [])
     {
         parent::__construct($properties, $options);
