@@ -332,7 +332,11 @@ class UsersController extends AppController
             /** @var \App\Model\Table\UsersTable */
             $usersTable = $this->getTableLocator()->get('Users');
 
-            $user = $usersTable->patchEntity($user, $this->request->getData(), ['validate' => 'UserEdit' . ($this->isAdmin() ? 'Admin' : 'User')]);
+            $user = $usersTable->patchEntity($user, $this->request->getData(), [
+                'validate' => 'UserEdit' . ($this->isAdmin() ? 'Admin' : 'User'),
+                'accessibleFields' => ['status' => $this->isAdmin()],
+                'associated' => $usersTable->getAssociatedForUserForms(),
+            ]);
             if (!$user->hasErrors()) {
                 $usersTable->save($user);
 
@@ -347,7 +351,9 @@ class UsersController extends AppController
                     $addedSkillIds = $skillsTable->addSkills($newSkills, $this->loggedUser->isAdmin(), $this->loggedUser->uid);
                     // save id associations to user
                     $this->request = $this->request->withData('Users.skills._ids', array_merge($this->request->getData('Users.skills._ids'), $addedSkillIds));
-                    $user = $usersTable->patchEntity($user, $this->request->getData());
+                    $user = $usersTable->patchEntity($user, $this->request->getData(), [
+                        'associated' => $usersTable->getAssociatedForUserForms(),
+                    ]);
                     $usersTable->save($user);
                     $this->request->getSession()->delete('newSkillsProfile');
                 }
@@ -477,7 +483,10 @@ class UsersController extends AppController
             $user2save = [
                 'password' => $this->request->getData('Users.password_new_1')
             ];
-            $entity = $usersTable->patchEntity($user, $user2save, ['validate' => false]);
+            $entity = $usersTable->patchEntity($user, $user2save, [
+                'validate' => false,
+                'accessibleFields' => ['password' => true],
+            ]);
             $usersTable->save($entity);
             $this->AppFlash->setFlashMessage('Dein Passwort wurde erfolgreich geändert.');
             return $this->redirect('/');
@@ -575,7 +584,10 @@ class UsersController extends AppController
             'confirm' => User::STATUS_OK,
             'status' => APP_ON,
         ];
-        $entity = $usersTable->patchEntity($user, $user2save, ['validate' => false]);
+        $entity = $usersTable->patchEntity($user, $user2save, [
+            'validate' => false,
+            'accessibleFields' => ['confirm' => true, 'status' => true],
+        ]);
         $usersTable->save($entity);
 
         $this->Authentication->setIdentity($user);
@@ -671,7 +683,10 @@ class UsersController extends AppController
             $this->request = $this->request->withData('Users.skills._ids', $existingSkills);
 
             $this->request = $this->request->withData('groups', ['_ids' => [$userGroup]]);
-            $user = $usersTable->patchEntity($user, $this->request->getData(), ['validate' => 'Registration']);
+            $user = $usersTable->patchEntity($user, $this->request->getData(), [
+                'validate' => 'Registration',
+                'associated' => $usersTable->getAssociatedForUserForms(),
+            ]);
 
             if (!$this->isCalledByTestSuite()) {
                 /* @phpstan-ignore-next-line */
@@ -692,7 +707,12 @@ class UsersController extends AppController
                 $user['Users']['confirm'] = md5(StringComponent::createRandomString());
                 $user['Users']['status'] = APP_OFF;
                 $user['Users']['private'] = $usersTable->getDefaultPrivateFields();
-                $userEntity = $usersTable->newEntity($user, ['validate' => 'Registration']);
+                // confirm and status are set above by the server, not taken from the request
+                $userEntity = $usersTable->newEntity($user, [
+                    'validate' => 'Registration',
+                    'accessibleFields' => ['confirm' => true, 'status' => true],
+                    'associated' => $usersTable->getAssociatedForUserForms(),
+                ]);
                 $userEntity = $this->stripTagsFromFields($userEntity, 'User');
                 $result = $usersTable->save($userEntity);
 
@@ -711,7 +731,9 @@ class UsersController extends AppController
                     $addedSkillIds = $skillsTable->addSkills($newSkills, false, $result->uid);
                     // save id associations to user
                     $this->request = $this->request->withData('Users.skills._ids', array_merge($this->request->getData('Users.skills._ids'), $addedSkillIds));
-                    $userEntity = $usersTable->patchEntity($userEntity, $this->request->getData());
+                    $userEntity = $usersTable->patchEntity($userEntity, $this->request->getData(), [
+                        'associated' => $usersTable->getAssociatedForUserForms(),
+                    ]);
                     $usersTable->save($userEntity);
                     $this->request->getSession()->delete('newSkillsRegistration');
                 }

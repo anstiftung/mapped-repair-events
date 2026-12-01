@@ -88,6 +88,18 @@ class UsersTable extends AppRootTable
         ]);
     }
 
+    /**
+     * @return array<string, array<string, bool>>
+     */
+    public function getAssociatedForUserForms(): array
+    {
+        return [
+            'Groups' => ['onlyIds' => true],
+            'Categories' => ['onlyIds' => true],
+            'Skills' => ['onlyIds' => true],
+        ];
+    }
+
     public function getDefaultPrivateFields(): string
     {
         return 'lastname,email,street,zip,phone,additional_contact';
@@ -510,7 +522,10 @@ class UsersTable extends AppRootTable
         ]);
         $user->revertPrivatizeData();
         $data = ['password' => $newPassword];
-        $entity = $this->patchEntity($user, $data, ['validate' => false]);
+        $entity = $this->patchEntity($user, $data, [
+            'validate' => false,
+            'accessibleFields' => ['password' => true],
+        ]);
         $this->save($entity);
         return $newPassword;
     }

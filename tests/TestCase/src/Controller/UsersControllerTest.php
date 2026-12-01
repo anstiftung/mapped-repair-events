@@ -153,6 +153,114 @@ class UsersControllerTest extends AppTestCase
         $this->assertEquals([GROUPS_REPAIRHELPER, GROUPS_ORGA], $groupIds);
     }
 
+    public function testProfileEditCannotOverwriteOtherUser(): void
+    {
+        $usersTable = $this->getTableLocator()->get('Users');
+        $otherUserBefore = $usersTable->get(8);
+
+        $this->loginAsRepairhelper();
+        $this->post('/users/profil', [
+            'referer' => '/',
+            'Users' => [
+                'uid' => 8,
+                'nick' => 'MaxMusterNew',
+                'firstname' => 'Max',
+                'lastname' => 'Muster',
+                'zip' => '12345',
+                'email' => 'maxmuster-new@mailinator.com',
+                'confirm' => 'abc',
+                'groups' => ['_ids' => [GROUPS_REPAIRHELPER]],
+            ],
+        ]);
+        $this->assertRedirectContains('/');
+
+        $otherUserAfter = $usersTable->get(8);
+        $this->assertEquals($otherUserBefore->email, $otherUserAfter->email);
+        $this->assertEquals($otherUserBefore->nick, $otherUserAfter->nick);
+
+        // own profile is saved, but not the fields outside of the whitelist
+        $ownUser = $usersTable->get(3);
+        $this->assertEquals('MaxMusterNew', $ownUser->nick);
+        $this->assertEquals('maxmuster-new@mailinator.com', $ownUser->email);
+        $this->assertNotEquals('abc', $ownUser->confirm);
+    }
+
+    public function testProfileEditStatusOnlyChangeableByAdmin(): void
+    {
+        $usersTable = $this->getTableLocator()->get('Users');
+        $data = [
+            'referer' => '/',
+            'Users' => [
+                'nick' => 'MaxMuster',
+                'firstname' => 'Max',
+                'lastname' => 'Muster',
+                'zip' => '12345',
+                'email' => 'maxmuster@mailinator.com',
+                'status' => APP_OFF,
+                'groups' => ['_ids' => [GROUPS_REPAIRHELPER]],
+            ],
+        ];
+
+        $this->loginAsRepairhelper();
+        $this->post('/users/profil', $data);
+        $this->assertRedirectContains('/');
+        $this->assertEquals(APP_ON, $usersTable->get(3)->status);
+
+        $this->loginAsAdmin();
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlUserEdit(3, false), $data);
+        $this->assertRedirectContains('/');
+        $this->assertEquals(APP_OFF, $usersTable->get(3)->status);
+    }
+
+    public function testProfileEditCannotChangeOtherAssociations(): void
+    {
+        $this->loginAsRepairhelper();
+        $this->post('/users/profil', [
+            'referer' => '/',
+            'Users' => [
+                'nick' => 'MaxMuster',
+                'firstname' => 'Max',
+                'lastname' => 'Muster',
+                'zip' => '12345',
+                'email' => 'maxmuster@mailinator.com',
+                'groups' => ['_ids' => [GROUPS_REPAIRHELPER]],
+                'categories' => [['id' => 87, 'name' => 'Changed']],
+                'workshops' => ['_ids' => [11]],
+                'owner_workshops' => [['uid' => 11, 'name' => 'Changed']],
+            ],
+        ]);
+
+        $category = $this->getTableLocator()->get('Categories')->get(87);
+        $this->assertNotEquals('Changed', $category->name);
+
+        $workshop = $this->getTableLocator()->get('Workshops')->get(11);
+        $this->assertNotEquals('Changed', $workshop->name);
+        $this->assertNotEquals(3, $workshop->owner);
+
+        $userWorkshops = $this->getTableLocator()->get('UsersWorkshops')->find()->where([
+            'user_uid' => 3,
+            'workshop_uid' => 11,
+        ])->count();
+        $this->assertEquals(0, $userWorkshops);
+    }
+
+    public function testRegisterCannotChangeOtherAssociations(): void
+    {
+        $this->post(
+            Configure::read('AppConfig.htmlHelper')->urlRegisterOrga(),
+            [
+                'Users' => array_merge($this->validUserData, [
+                    'owner_workshops' => [['uid' => 11, 'name' => 'Changed']],
+                ]),
+            ]
+        );
+        $this->assertRedirectContains('/');
+
+        $workshop = $this->getTableLocator()->get('Workshops')->get(11);
+        $this->assertNotEquals('Changed', $workshop->name);
+        $this->assertEquals(1, $workshop->owner);
+    }
+
     public function testPasswortAendernKeepsAmpersandUntouched(): void
     {
         $this->loginAsOrga();
@@ -409,7 +517,7 @@ class UsersControllerTest extends AppTestCase
             $user = $usersTable->get($userUid);
             $user = $usersTable->patchEntity($user, [
                 'password' => $password,
-            ], ['validate' => false]);
+            ], ['validate' => false, 'accessibleFields' => ['password' => true]]);
             $usersTable->saveOrFail($user);
         }
     private function getRegisteredUser(): User
