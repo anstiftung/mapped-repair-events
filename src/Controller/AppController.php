@@ -48,8 +48,14 @@ class AppController extends Controller
         $this->loadComponent('AppFlash', [
             'clear' => true,
         ]);
-        if (!$this->getRequest()->is('json') && !in_array($this->name, ['Events'])) {
-            $this->loadComponent('FormProtection');
+        if (!in_array($this->name, ['Events'])) {
+            // do not use $request->is('json') here: it is based on the Accept header which the client controls
+            // only ajax endpoints (called via javascript without form token) are unlocked, csrf is still checked by middleware
+            $action = (string) $this->getRequest()->getParam('action');
+            $isAjaxEndpoint = str_starts_with($action, 'ajax') || $action === 'setIsMobile';
+            $this->loadComponent('FormProtection', [
+                'unlockedActions' => $isAjaxEndpoint ? [$action] : [],
+            ]);
         }
 
         $this->paginate = [
