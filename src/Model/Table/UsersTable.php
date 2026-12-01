@@ -175,15 +175,21 @@ class UsersTable extends AppRootTable
     {
         $validator->add('groups', 'checkForAllowedGroups', [
             'rule' => function($value, $context) use ($groups, $multiple): bool {
-                $result = false;
-                if (!is_array($value['_ids'])) {
+                $ids = $value['_ids'] ?? null;
+                if (!is_array($ids) || empty($ids)) {
                     return false;
                 }
-                if ($multiple && count($value['_ids']) > 1) {
-                    $result = true;
+                if (!$multiple && count($ids) > 1) {
+                    return false;
                 }
-                $result = in_array($value['_ids'][0], array_keys($groups));
-                return $result;
+                // every submitted group must be allowed, not only the first one
+                $allowedGroupIds = array_map('strval', array_keys($groups));
+                foreach ($ids as $id) {
+                    if (!is_scalar($id) || !in_array((string) $id, $allowedGroupIds, true)) {
+                        return false;
+                    }
+                }
+                return true;
             },
             'message' => ($multiple ? 'Deine Rollen sind' : 'Deine Rolle ist') . ' nicht gültig. Bitte wähle mindestens eine Rolle aus.'
         ]);

@@ -109,6 +109,50 @@ class UsersControllerTest extends AppTestCase
 
     }
 
+    public function testProfileEditNonAdminCannotAddAdminGroup(): void
+    {
+        $this->loginAsRepairhelper();
+        $this->post('/users/profil', [
+            'referer' => '/',
+            'Users' => [
+                'nick' => 'MaxMuster',
+                'firstname' => 'Max',
+                'lastname' => 'Muster',
+                'zip' => '12345',
+                'email' => 'maxmuster@mailinator.com',
+                'groups' => ['_ids' => [GROUPS_REPAIRHELPER, GROUPS_ADMIN]],
+            ],
+        ]);
+        $this->assertResponseOk();
+        $this->assertNoRedirect();
+
+        $user = $this->getTableLocator()->get('Users')->get(3, contain: ['Groups']);
+        $groupIds = array_map(fn($group) => $group->id, $user->groups);
+        $this->assertNotContains(GROUPS_ADMIN, $groupIds);
+    }
+
+    public function testProfileEditNonAdminCanChangeOwnGroups(): void
+    {
+        $this->loginAsRepairhelper();
+        $this->post('/users/profil', [
+            'referer' => '/',
+            'Users' => [
+                'nick' => 'MaxMuster',
+                'firstname' => 'Max',
+                'lastname' => 'Muster',
+                'zip' => '12345',
+                'email' => 'maxmuster@mailinator.com',
+                'groups' => ['_ids' => [GROUPS_REPAIRHELPER, GROUPS_ORGA]],
+            ],
+        ]);
+        $this->assertRedirectContains('/');
+
+        $user = $this->getTableLocator()->get('Users')->get(3, contain: ['Groups']);
+        $groupIds = array_map(fn($group) => $group->id, $user->groups);
+        sort($groupIds);
+        $this->assertEquals([GROUPS_REPAIRHELPER, GROUPS_ORGA], $groupIds);
+    }
+
     public function testPasswortAendernKeepsAmpersandUntouched(): void
     {
         $this->loginAsOrga();
