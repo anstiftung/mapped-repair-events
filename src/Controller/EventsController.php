@@ -8,6 +8,7 @@ use Cake\Event\EventInterface;
 use Cake\Http\Exception\NotFoundException;
 use Eluceo\iCal\Domain\Entity\Calendar;
 use App\Model\Entity\Event;
+use App\Model\Entity\EventSeries;
 use Eluceo\iCal\Domain\Entity\TimeZone;
 use \DateTimeZone as PhpDateTimeZone;
 use \DateTime as PhpDateTime;
@@ -21,15 +22,20 @@ use Eluceo\iCal\Presentation\Factory\CalendarFactory;
 use InvalidArgumentException;
 use Cake\View\JsonView;
 use Cake\I18n\DateTime;
-use App\Model\Entity\Worknews;
-use App\Mailer\AppMailer;
+use App\Model\Entity\Workshop;
 use App\Model\Table\EventsTable;
 use Cake\Datasource\Paging\PaginatedInterface;
 use Cake\Http\Response;
 use Cake\ORM\Query\SelectQuery;
+use Cake\ORM\Exception\PersistenceFailedException;
 
 class EventsController extends AppController
 {
+
+    public const string EDIT_SCOPE_EVENT = 'event';
+    public const string EDIT_SCOPE_FUTURE_SERIES_EVENTS = 'future_series_events';
+    public const string DELETE_SCOPE_EVENT = 'single';
+    public const string DELETE_SCOPE_FUTURE_SERIES_EVENTS = 'future_series_events';
 
     public EventsTable $Event;
 
@@ -234,15 +240,22 @@ class EventsController extends AppController
         ]);
 
         $worknewsTable = $this->getTableLocator()->get('Worknews');
+        $seriesUids = [];
         foreach($workshops as $workshop) {
             $workshop->infoSheetCount = 0;
             $workshop->worknewsCount = $worknewsTable->getSubscribers($workshop->uid)->count();
             if (!empty($workshop->events)) {
                 foreach($workshop->events as $event) {
                     $workshop->infoSheetCount += count($event->info_sheets);
+                    if ($event->series_uid) {
+                        $seriesUids[$event->series_uid] = true;
+                    }
                 }
             }
         }
+        /** @var \App\Model\Table\EventSeriesTable $eventSeriesTable */
+        $eventSeriesTable = $this->fetchTable('EventSeries');
+        $this->set('seriesDescriptions', $eventSeriesTable->getDescriptions(array_keys($seriesUids)));
         $this->set('workshops', $workshops);
 
         $metaTags = [
@@ -278,6 +291,8 @@ class EventsController extends AppController
 
     public function delete(int $eventUid): Response
     {
+        $this->request->allowMethod(['post', 'delete']);
+
         $event = $this->Event->find('all',
             conditions: [
                 'Events.uid' => $eventUid,
@@ -289,8 +304,12 @@ class EventsController extends AppController
             ]
         )->first();
 
-        if (empty($event)) {
+        if (!$event instanceof Event) {
             throw new NotFoundException;
+        }
+
+        if ($event->series_uid) {
+            return $this->deleteSeriesOccurrence($event);
         }
 
         // keep this line here!!!
@@ -311,29 +330,8 @@ class EventsController extends AppController
 
             $this->AppFlash->setFlashMessage('Der Termin wurde erfolgreich gelöscht.');
 
-            if ($originalEventStatus && $event->datumstart->isWithinNext('7 days')) {
-                // START notify subscribers
-                $worknewsTable = $this->getTableLocator()->get('Worknews');
-                $subscribers = $worknewsTable->find('all', conditions: [
-                    'Worknews.workshop_uid' => $event->workshop_uid,
-                    'Worknews.confirm' => Worknews::STATUS_OK,
-                ]);
-
-                if ($subscribers->count() > 0) {
-                    $email = new AppMailer();
-                    $email->viewBuilder()->setTemplate('event_deleted');
-                    foreach ($subscribers as $subscriber) {
-                        $email->setTo($subscriber->email)
-                        ->setSubject('Veranstaltung gelöscht')
-                        ->setReplyTo($event->workshop->email)
-                        ->setViewVars([
-                            'unsub' => $subscriber->unsub,
-                            'event' => $event,
-                        ]);
-                        $email->addToQueue();
-                    }
-                }
-                // END notify subscribers
+            if ((int)$originalEventStatus === APP_ON) {
+                $this->notifySubscribersAboutDeletedEvent($event, $event->workshop);
             }
 
         } else {
@@ -344,6 +342,42 @@ class EventsController extends AppController
 
     }
 
+    private function deleteSeriesOccurrence(Event $event): Response
+    {
+        $redirectUrl = $this->getReferer();
+        $scope = $this->request->getData('scope');
+        if (!in_array($scope, [self::DELETE_SCOPE_EVENT, self::DELETE_SCOPE_FUTURE_SERIES_EVENTS], true)) {
+            $this->AppFlash->setFlashError('Bitte wähle, welche Termine gelöscht werden sollen.');
+            return $this->redirect($redirectUrl);
+        }
+        $query = $this->Event->findFutureSeriesEvents($event);
+        if ($scope === self::DELETE_SCOPE_EVENT) {
+            $query->where(['Events.uid' => $event->uid]);
+        }
+        /** @var list<Event> $events */
+        $events = $query->all()->toList();
+        $onlineEvents = array_filter($events, fn(Event $member): bool => (int)$member->status === APP_ON);
+        foreach ($events as $member) {
+            $member->status = APP_DELETED;
+        }
+        try {
+            $this->Event->getConnection()->transactional(function () use ($events): void {
+                foreach ($events as $member) {
+                    $this->Event->saveOrFail($member);
+                    $this->fetchTable('Fundingconfirmedevents')->deleteAll(['event_uid' => $member->uid]);
+                }
+            });
+        } catch (PersistenceFailedException) {
+            $this->AppFlash->setFlashError('Die Termine konnten nicht gelöscht werden. Es wurde kein Termin gelöscht.');
+            return $this->redirect($redirectUrl);
+        }
+        foreach ($onlineEvents as $member) {
+            $this->notifySubscribersAboutDeletedEvent($member, $event->workshop);
+        }
+        $this->AppFlash->setFlashMessage(count($events) === 1 ? 'Der Termin wurde erfolgreich gelöscht.' : count($events) . ' Termine erfolgreich gelöscht.');
+        return $this->redirect($redirectUrl);
+    }
+
     public function add(int $preselectedWorkshopUid): ?Response
     {
 
@@ -352,7 +386,7 @@ class EventsController extends AppController
                 'status' => APP_ON,
                 'workshop_uid' => $preselectedWorkshopUid,
             ],
-            ['validate' => false]
+            ['validate' => false, 'accessibleFields' => ['workshop_uid' => true]]
         );
 
         $this->set('metaTags', ['title' => 'Termin erstellen']);
@@ -392,9 +426,6 @@ class EventsController extends AppController
             ]
         )->first();
 
-        if (empty($event)) {
-            throw new NotFoundException;
-        }
         if (!$event instanceof Event) {
             throw new NotFoundException;
         }
@@ -432,13 +463,25 @@ class EventsController extends AppController
         $this->set('editFormUrl', Configure::read('AppConfig.htmlHelper')->urlEventEdit($event->uid));
         $this->set('isDuplicateMode', false);
 
+        $seriesEditScope = self::EDIT_SCOPE_EVENT;
+        if ($event->series_uid) {
+            $this->set('seriesFutureEventsCount', $this->Event->findFutureSeriesEvents($event)->count());
+            $requestedScope = $this->request->is('get')
+                ? $this->request->getQuery('scope')
+                : $this->request->getData('series.scope');
+            if ($requestedScope === self::EDIT_SCOPE_FUTURE_SERIES_EVENTS) {
+                $seriesEditScope = self::EDIT_SCOPE_FUTURE_SERIES_EVENTS;
+            }
+        }
+        $this->set('seriesEditScope', $seriesEditScope);
+
         $worknewsTable = $this->getTableLocator()->get('Worknews');
         $this->set('worknewsCount', $worknewsTable->getSubscribers($event->workshop_uid)->count());
 
         $eventStartInLessThan7Days = $event->datumstart->isWithinNext('7 days');
         $this->set('eventStartInLessThan7Days', $eventStartInLessThan7Days);
         
-        $patchedEntities = $this->_edit([$event], true);
+        $patchedEntities = $this->_edit([$event], true, $seriesEditScope === self::EDIT_SCOPE_FUTURE_SERIES_EVENTS);
         $patchedEntity = $patchedEntities['events'][0] ?? null;
         if (!$patchedEntity instanceof Event) {
             return;
@@ -451,12 +494,24 @@ class EventsController extends AppController
         }
 
         // notify subscribers
-        if (isset($workshop) && $patchedEntity->renotify) {
+        if (isset($workshop) && $patchedEntity->renotify && !empty($patchedEntities['saved'])) {
             $worknewsTable = $this->getTableLocator()->get('Worknews');
             $subscribers = $worknewsTable->getSubscribers($patchedEntity->workshop_uid);
-            if ($subscribers->count() > 0) {
-                $worknewsTable->sendNotifications($subscribers, 'Veranstaltung geändert: ' . $workshop->name, 'event_changed', $workshop, $patchedEntity, $patchedEntities['dirtyFields'], $patchedEntities['originalValues']);
+            if ($subscribers->count() === 0) {
+                return;
             }
+            if ($seriesEditScope === self::EDIT_SCOPE_FUTURE_SERIES_EVENTS) {
+                // one mail per changed event within the next 7 days
+                foreach ($patchedEntities['events'] as $changedEvent) {
+                    $change = $patchedEntities['seriesChanges'][$changedEvent->uid] ?? null;
+                    if ($change === null || $change['fields'] === [] || !$changedEvent->datumstart->isWithinNext('7 days')) {
+                        continue;
+                    }
+                    $worknewsTable->sendNotifications($subscribers, 'Veranstaltung geändert: ' . $workshop->name, 'event_changed', $workshop, $changedEvent, $change['fields'], $change['original']);
+                }
+                return;
+            }
+            $worknewsTable->sendNotifications($subscribers, 'Veranstaltung geändert: ' . $workshop->name, 'event_changed', $workshop, $patchedEntity, $patchedEntities['dirtyFields'], $patchedEntities['originalValues']);
         }
     }
 
@@ -464,7 +519,7 @@ class EventsController extends AppController
      * @param \Cake\ORM\Query\SelectQuery<\App\Model\Entity\Event>|array<int, \App\Model\Entity\Event> $events
      * @return array<string, mixed>
      */
-    private function _edit(SelectQuery|array $events, bool $isEditMode): array
+    private function _edit(SelectQuery|array $events, bool $isEditMode, bool $editFollowing = false): array
     {
         if ($events instanceof SelectQuery) {
             $events = $events->toArray();
@@ -483,10 +538,13 @@ class EventsController extends AppController
 
         $this->set('uid', $events[0]->uid);
 
+        $this->set('seriesSettings', []);
+
         $this->setReferer();
 
         if (!empty($this->request->getData())) {
             $patchedEvents = [];
+            $editData = [];
             $requestData = $this->request->getData();
             if (!is_array($requestData)) {
                 $requestData = [];
@@ -496,6 +554,15 @@ class EventsController extends AppController
             if (!is_array($baseData)) {
                 $baseData = [];
             }
+            $seriesData = $requestData['series'] ?? [];
+            if (!is_array($seriesData)) {
+                $seriesData = [];
+            }
+            $this->set('seriesSettings', $seriesData);
+            $repeat = !empty($seriesData['enabled']);
+            if (!$isEditMode && $repeat) {
+                return $this->saveSeries($events[0], $baseData, $seriesData);
+            }
             foreach($requestData as $data) {
                 if (!is_array($data)) {
                     continue; // skip referer
@@ -504,10 +571,19 @@ class EventsController extends AppController
                     continue; // skip metadata (fields / unlocked / debug)
                 }
                 $data = array_merge($baseData, $data);
+                $data['workshop_uid'] = $events[0]->workshop_uid;
+                unset($data['series_uid']);
+                if ($isEditMode && $patchedEvents !== []) {
+                    continue;
+                }
 
                 $datumstart = $data['datumstart'] ?? null;
                 if ($datumstart) {
                     $data['datumstart'] = new DateTime($datumstart);
+                }
+                if ($editFollowing) {
+                    // date can only be changed when editing a single event of a series
+                    $data['datumstart'] = $events[0]->datumstart;
                 }
 
                 $uhrzeitstart = $data['uhrzeitstart'] ?? null;
@@ -538,12 +614,17 @@ class EventsController extends AppController
                 $data['province_id'] = $geoData['provinceId'] ?? 0;
                 if ($isEditMode) {
                     $data['uid'] = $events[0]->uid;
+                    $editData = $data;
                 }
-                $event = clone($events[0]);
-                $patchedEvents[] = $this->Event->patchEntity($event, $data);
+                $event = $this->Event->patchEntity(clone($events[0]), $data);
+                if ($isEditMode) {
+                    $event->clearUnchangedDirtyFields();
+                }
+                $patchedEvents[] = $event;
             }
 
-            $events = $patchedEvents;
+            $original = $events[0];
+            $events = $patchedEvents ?: $events;
 
             $hasErrors = false;
             foreach($events as $e) {
@@ -557,17 +638,41 @@ class EventsController extends AppController
                 $this->AppFlash->setFlashError($errors['lat']['geoCoordinatesInBoundingBox']);
             }
 
-            if (!$hasErrors) {
+            if (!$hasErrors && $patchedEvents !== []) {
                 $eventsTable = $this->getTableLocator()->get('Events');
-                if (isset($event)) {
-                    $dirtyFields = $event->getDirty();
-                    $originalValues = $event->getOriginalValues();
-                }
-                $eventsTable->getConnection()->transactional(function () use ($eventsTable, $events): void {
-                    foreach ($events as $e) {
-                        $eventsTable->save($e, ['atomic' => true]);
+                $dirtyFields = $events[0]->getDirty();
+                $originalValues = $events[0]->getOriginalValues();
+                $seriesChanges = [];
+                try {
+                    if ($editFollowing) {
+                        $events = $this->prepareFollowingEvents($original, $events[0], $editData);
+                        foreach ($events as $member) {
+                            $seriesChanges[$member->uid] = [
+                                'fields' => $member->getDirty(),
+                                'original' => $member->getOriginalValues(),
+                            ];
+                        }
                     }
-                });
+                    $eventsTable->getConnection()->transactional(function () use ($eventsTable, $events): void {
+                        foreach ($events as $e) {
+                            $eventsTable->saveOrFail($e);
+                        }
+                    });
+                    foreach ($events as $e) {
+                        $this->Event->copyForeignImage($e);
+                    }
+                } catch (PersistenceFailedException $exception) {
+                    if (!$editFollowing) {
+                        throw $exception;
+                    }
+                    $events = [$patchedEvents[0]];
+                    $events[0]->setErrors($exception->getEntity()->getErrors());
+                    $this->AppFlash->setFlashError('Die Termine konnten nicht gespeichert werden. Es wurde kein Termin gespeichert.');
+                    $this->set('events', $events);
+                    $this->set('isEditMode', $isEditMode);
+                    $render = $this->render('edit');
+                    return ['events' => $events, 'saved' => false];
+                }
 
                 $message = 'Termine';
                 if (count($events) == 1) {
@@ -578,8 +683,10 @@ class EventsController extends AppController
                 $redirect = $this->redirect($this->getPreparedReferer());
                 return [
                     'events' => $events,
-                    'dirtyFields' => $dirtyFields ?? [],
-                    'originalValues' => $originalValues ?? [],
+                    'dirtyFields' => $dirtyFields,
+                    'originalValues' => $originalValues,
+                    'seriesChanges' => $seriesChanges,
+                    'saved' => true,
                 ];
             }
 
@@ -593,6 +700,202 @@ class EventsController extends AppController
         ];
 
 
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return list<Event>
+     */
+    private function prepareFollowingEvents(Event $original, Event $edited, array $data): array
+    {
+        $changes = array_intersect_key($data, array_flip($edited->getDirty()));
+        unset($changes['uid'], $changes['workshop_uid'], $changes['renotify']);
+        if ($edited->isLocationChanged()) {
+            // address and geo data belong together: take over the complete location
+            $changes = array_merge($changes, $edited->extract([...Event::ADDRESS_FIELDS, ...Event::GEO_FIELDS]));
+        }
+        if ($changes === []) {
+            return [$edited];
+        }
+
+        $validationFields = ['uid', 'workshop_uid', 'datumstart', 'uhrzeitstart', 'uhrzeitend', 'ort', 'zip', 'strasse', 'status'];
+        $events = [$edited];
+        // associations have to be loaded: otherwise their original value is unknown and changes are not detected
+        $members = $this->Event->findFutureSeriesEvents($original)->where(['Events.uid !=' => $original->uid])->contain(['Categories']);
+        foreach ($members as $member) {
+            $memberData = $changes + $member->extract($validationFields);
+            $this->Event->patchEntity($member, $memberData);
+            $member->clearUnchangedDirtyFields();
+            $events[] = $member;
+        }
+
+        return $events;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    private function saveSeries(Event $original, array $data, array $settings): array
+    {
+        $eventSeriesTable = $this->fetchTable('EventSeries');
+        $events = [$original];
+        $error = null;
+        $fieldErrors = EventSeries::getRequiredFieldErrors($settings);
+        $this->set('seriesFieldErrors', $fieldErrors);
+        try {
+            if (empty($data['datumstart'])) {
+                throw new InvalidArgumentException('Bitte trage ein Datum ein.');
+            }
+            if ($fieldErrors !== []) {
+                throw new InvalidArgumentException((string)reset($fieldErrors));
+            }
+            $settings['start'] = (new DateTime($data['datumstart']))->format('Y-m-d');
+            $seriesEnd = (string)($settings['end'] ?? '');
+            $seriesEndDate = \DateTimeImmutable::createFromFormat('!d.m.Y', $seriesEnd);
+            if ($seriesEndDate !== false && $seriesEndDate->format('d.m.Y') === $seriesEnd) {
+                $settings['end'] = $seriesEndDate->format('Y-m-d');
+            }
+            $this->set('seriesSettings', $settings);
+            if (!empty($settings['preview'])) {
+                $series = EventSeries::fromSettings($settings);
+                $this->set('seriesPreview', $series->dates);
+                $events = $this->seriesFormEvents($original, $data);
+            } else {
+                $data = $this->normalizeSeriesData($data);
+                $series = $eventSeriesTable->prepare($original, $data, $settings);
+                $standaloneEvents = [];
+                foreach ($this->request->getData() as $index => $extra) {
+                    if (!is_numeric($index) || (int)$index === 0 || !is_array($extra) || !array_key_exists('datumstart', $extra)) {
+                        continue;
+                    }
+                    $extra = $this->normalizeSeriesData(array_replace($data, $extra));
+                    unset($extra['uid'], $extra['series_uid']);
+                    $extra['workshop_uid'] = $original->workshop_uid;
+                    $standaloneEvents[] = $this->Event->patchEntity(clone $original, $extra);
+                }
+                $members = [...$series->events, ...$standaloneEvents];
+                $keys = [];
+                foreach ($members as $member) {
+                    if ((int)$member->status === APP_DELETED || $member->hasErrors()) {
+                        continue;
+                    }
+                    $key = implode('|', [(string)$member->datumstart, (string)$member->uhrzeitstart, (string)$member->uhrzeitend, $member->ort, $member->zip, $member->strasse]);
+                    if (isset($keys[$key])) {
+                        $member->setError('datumstart', 'Dieser Termin ist bereits in der Terminserie enthalten.');
+                    }
+                    $keys[$key] = true;
+                }
+                $invalidEvents = array_filter($members, static fn(Event $event): bool => $event->hasErrors());
+                if ($invalidEvents !== []) {
+                    $events = $this->seriesFormEvents($original, $data);
+                    $events[0]->setErrors(reset($invalidEvents)->getErrors());
+                    $error = 'Bitte korrigiere die markierten Felder. Es wurde kein Termin gespeichert.';
+                } else {
+                    $this->Event->getConnection()->transactional(function () use ($series, $eventSeriesTable, $standaloneEvents): void {
+                        $eventSeriesTable->saveOrFail($series, ['associated' => ['Events.Categories']]);
+                        foreach ($standaloneEvents as $standaloneEvent) {
+                            $this->Event->saveOrFail($standaloneEvent);
+                        }
+                    });
+                    // reload saved events: uids of associated series events are not set on the patched entities
+                    $savedEvents = $this->Event->find()->where([
+                        'Events.status >' => APP_DELETED,
+                        'OR' => [
+                            'Events.series_uid' => $series->uid,
+                            'Events.uid IN' => array_map(static fn(Event $event): int => (int)$event->uid, $standaloneEvents) ?: [0],
+                        ],
+                    ])->all();
+                    foreach ($savedEvents as $savedEvent) {
+                        $this->Event->copyForeignImage($savedEvent);
+                    }
+                    $count = $savedEvents->count();
+                    $this->AppFlash->setFlashMessage($count . ' Termine erfolgreich gespeichert.');
+                    $redirect = $this->redirect($this->getPreparedReferer());
+                    return ['events' => $members, 'saved' => true];
+                }
+            }
+        } catch (InvalidArgumentException|PersistenceFailedException $exception) {
+            $error = $exception instanceof InvalidArgumentException
+                ? $exception->getMessage()
+                : 'Die Termine konnten nicht gespeichert werden. Es wurde kein Termin gespeichert.';
+            $events = $this->seriesFormEvents($original, $data);
+            if (empty($data['datumstart']) && $error === 'Bitte trage ein Datum ein.') {
+                $events[0]->setError('datumstart', ['required' => $error]);
+                $error = null;
+            }
+            // errors are shown at the fields
+            if (in_array($error, $fieldErrors, true)) {
+                $error = null;
+            }
+        }
+        if ($error !== null) {
+            $this->AppFlash->setFlashError($error);
+            $this->set('seriesError', $error);
+        }
+        $this->set('events', $events);
+        $this->set('isEditMode', false);
+        $render = $this->render('edit');
+        return ['events' => $events, 'saved' => false];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private function normalizeSeriesData(array $data): array
+    {
+        foreach (['datumstart', 'uhrzeitstart', 'uhrzeitend'] as $field) {
+            if (!empty($data[$field])) {
+                $data[$field] = new DateTime($data[$field]);
+            }
+        }
+        if (empty($data['use_custom_coordinates'])) {
+            $address = (string)($data['strasse'] ?? '') . ', ' . (string)($data['zip'] ?? '') . ' ' . (string)($data['ort'] ?? '') . ', ' . (string)($data['land'] ?? '');
+            $geo = $this->geoService->getGeoDataByAddress($address);
+            $data['lat'] = $geo['lat'];
+            $data['lng'] = $geo['lng'];
+        } else {
+            $data['lat'] = str_replace(',', '.', (string)($data['lat'] ?? ''));
+            $data['lng'] = str_replace(',', '.', (string)($data['lng'] ?? ''));
+            $geo = $this->geoService->getGeoDataByCoordinates($data['lat'], $data['lng']);
+        }
+        $data['province_id'] = $geo['provinceId'] ?? 0;
+        return $data;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return list<Event>
+     */
+    private function seriesFormEvents(Event $original, array $data): array
+    {
+        $events = [$this->Event->patchEntity(clone $original, $data, ['validate' => false])];
+        foreach ($this->request->getData() as $index => $extra) {
+            if (is_numeric($index) && (int)$index > 0 && is_array($extra) && array_key_exists('datumstart', $extra)) {
+                $events[] = $this->Event->patchEntity(clone $original, array_replace($data, $extra), ['validate' => false]);
+            }
+        }
+        return $events;
+    }
+
+    private function notifySubscribersAboutDeletedEvent(Event $event, Workshop $workshop): void
+    {
+        if (!$event->datumstart->isWithinNext('7 days')) {
+            return;
+        }
+        /** @var \App\Model\Table\WorknewsTable $worknewsTable */
+        $worknewsTable = $this->fetchTable('Worknews');
+        $worknewsTable->sendNotifications($worknewsTable->getSubscribers($event->workshop_uid), 'Veranstaltung gelöscht', 'event_deleted', $workshop, $event);
+    }
+
+    public function ajaxGetSeriesInfo(int $eventUid): void
+    {
+        $this->request = $this->request->withParam('_ext', 'json');
+        $event = $this->Event->get($eventUid);
+        $this->set('futureSeriesEventsCount', $event->series_uid ? $this->Event->findFutureSeriesEvents($event)->count() : 0);
+        $this->viewBuilder()->setOption('serialize', ['futureSeriesEventsCount']);
     }
 
     public function ajaxGetAllEventsForMap(): void

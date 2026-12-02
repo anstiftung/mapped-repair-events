@@ -38,6 +38,7 @@ class WorkshopsController extends AppController
     {
 
         parent::beforeFilter($event);
+        $this->FormProtection->setConfig('unlockedActions', ['userApprove', 'userRefuse', 'userResign']);
         $this->Workshop = $this->getTableLocator()->get('Workshops');
         $this->Authentication->allowUnauthenticated([
             'ajaxGetAllWorkshopsForMap',
@@ -510,6 +511,7 @@ class WorkshopsController extends AppController
                     'Events.veranstaltungsort',
                     'Events.land',
                     'Events.image',
+                    'Events.series_uid',
                 ]);
             $eventFields['isPast'] = 'DATE_FORMAT(Events.datumstart, \'%Y-%m-%d\') < DATE_FORMAT(NOW(), \'%Y-%m-%d\')';
         }
@@ -612,6 +614,9 @@ class WorkshopsController extends AppController
                 $event->wurl = $workshop->url;
                 $event->eventname = $workshop->name;
                 $event->hasModifyPermissions = $hasModifyPermissions;
+                if ($isWorkshopFilterSet && $hasModifyPermissions && !empty($event->series_uid)) {
+                    $event->isSeriesOccurrence = true;
+                }
                 $event->directurl = Configure::read('AppConfig.htmlHelper')->urlEventDetail($workshop->url, $event->uid, $event->datumstart);
 
                 // add category icons
@@ -634,6 +639,7 @@ class WorkshopsController extends AppController
                 unset($event->datumstart);
                 unset($event->uhrzeitstart);
                 unset($event->uhrzeitend);
+                unset($event->series_uid);
                 unset($workshop->users);
 
                 $i++;
@@ -977,6 +983,7 @@ class WorkshopsController extends AppController
 
     public function userApprove(): Response
     {
+        $this->request->allowMethod(['post']);
         $workshop = $this->prepareUserWorkshopActions();
         $userEntity = $this->getUserEntity($workshop);
         $this->getTableLocator()->get('UsersWorkshops')->updateAll(
@@ -1005,6 +1012,7 @@ class WorkshopsController extends AppController
 
     public function userRefuse(): Response
     {
+        $this->request->allowMethod(['post']);
         $workshop = $this->userDelete();
         $userEntity = $this->getUserEntity($workshop);
         $this->AppFlash->setFlashMessage($userEntity->name . ' wurde erfolgreich als Mitarbeiter abgelehnt.');
@@ -1013,6 +1021,7 @@ class WorkshopsController extends AppController
 
     public function userResign(): Response
     {
+        $this->request->allowMethod(['post']);
         $this->userDelete();
         $this->AppFlash->setFlashMessage('Du bist aus der Initiative ausgetreten.');
         return $this->redirect($this->referer());

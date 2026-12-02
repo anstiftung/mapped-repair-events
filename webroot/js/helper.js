@@ -4,6 +4,8 @@ MappedRepairEvents.Helper = {
         this.initPasswordToggle();
         this.checkUrlForLoginBoxOpen();
         this.bindFlashMessageCancelButton();
+        this.bindEditEventSeriesLinks();
+        this.bindDeleteEventButton();
         this.beautifyDropdowns();
         this.initCookieBanner();
         if (MappedRepairEvents.Helper.isIphone()) {
@@ -19,6 +21,7 @@ MappedRepairEvents.Helper = {
         return {
             animation: false,
             draggable: true,
+            position: 'top',
             showCloseButton: true
         };
     },
@@ -115,14 +118,183 @@ MappedRepairEvents.Helper = {
         }
     },
 
+    initEventSeries: function() {
+        var form = document.getElementById('eventEditForm');
+        var section = form && form.querySelector('.event-series');
+        if (!section) {
+            return;
+        }
+        var request;
+        var value = function(name) {
+            var input = section.querySelector('[name="series[' + name + ']"]:checked') || section.querySelector('[name="series[' + name + ']"]');
+            return input ? input.value : '';
+        };
+        var checked = function(name) {
+            var input = section.querySelector('input[type="checkbox"][name="series[' + name + ']"]');
+            return input && input.checked;
+        };
+        var show = function(selector, visible) {
+            var element = section.querySelector(selector);
+            element.hidden = !visible;
+            element.querySelectorAll('input, select, button').forEach(function(input) {
+                input.disabled = !visible;
+            });
+        };
+        var updateExcluded = function() {
+            var container = section.querySelector('.series-excluded-dates');
+            container.replaceChildren();
+            section.querySelectorAll('.series-include-date:not(:checked)').forEach(function(input) {
+                var hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = 'series[excluded][]';
+                hidden.value = input.dataset.date;
+                container.appendChild(hidden);
+            });
+            var count = section.querySelector('.series-preview-count');
+            if (count) {
+                count.textContent = section.querySelectorAll('.series-include-date:checked').length;
+            }
+        };
+        var update = function() {
+            var enabled = section.querySelector('input[type="checkbox"][name="series[enabled]"]');
+            var multipleDates = form.querySelectorAll('.date-time-wrapper .row').length > 1;
+            if (enabled) {
+                enabled.disabled = multipleDates;
+                if (multipleDates) {
+                    enabled.checked = false;
+                }
+                enabled.closest('.input').classList.toggle('is-disabled', multipleDates);
+                section.querySelector('.series-enabled-restriction').hidden = !multipleDates;
+            }
+            var active = checked('enabled');
+            var addDate = form.querySelector('.add-date-button');
+            if (addDate) {
+                addDate.disabled = active;
+                addDate.title = active ? 'Zusätzliche Einzeltermine sind bei einer Terminserie nicht möglich.' : 'Termin hinzufügen';
+            }
+            show('.series-rule-fields', active);
+            show('.series-preview-area', active);
+            show('.series-monthly-rules', active && value('rhythm').startsWith('monthly-'));
+            show('.series-weekly-days', active && value('rhythm').startsWith('weekly-'));
+        };
+        var preview = function() {
+            if (request) {
+                request.abort();
+            }
+            request = new AbortController();
+            var output = section.querySelector('#event-series-preview');
+            output.setAttribute('aria-busy', 'true');
+            var data = new FormData(form);
+            data.set('series[preview]', '1');
+            fetch(form.action, {method: 'POST', body: data, signal: request.signal})
+                .then(function(response) {
+                    if (!response.ok) {
+                        throw new Error('Die Terminvorschau konnte nicht geladen werden.');
+                    }
+                    return response.text();
+                })
+                .then(function(html) {
+                    var documentResult = new DOMParser().parseFromString(html, 'text/html');
+                    var result = documentResult.getElementById('event-series-preview');
+                    if (!result) {
+                        throw new Error('Die Terminvorschau konnte nicht geladen werden.');
+                    }
+                    var dateInput = document.getElementById('0-datumstart');
+                    var resultDateInput = documentResult.getElementById('0-datumstart');
+                    if (resultDateInput) {
+                        var dateField = dateInput.closest('.input');
+                        var resultDateField = resultDateInput.closest('.input');
+                        var previousError = dateField.querySelector('.error-message');
+                        if (previousError) {
+                            previousError.remove();
+                        }
+                        var dateError = resultDateField.querySelector('.error-message');
+                        if (dateError) {
+                            dateField.appendChild(dateError);
+                        }
+                        dateField.classList.toggle('error', resultDateField.classList.contains('error'));
+                        dateInput.classList.toggle('form-error', resultDateInput.classList.contains('form-error'));
+                        ['aria-invalid', 'aria-describedby'].forEach(function(attribute) {
+                            if (resultDateInput.hasAttribute(attribute)) {
+                                dateInput.setAttribute(attribute, resultDateInput.getAttribute(attribute));
+                            } else {
+                                dateInput.removeAttribute(attribute);
+                            }
+                        });
+                    }
+                    var weekdayError = documentResult.getElementById('series-weekdays-error');
+                    if (weekdayError) {
+                        section.querySelector('#series-weekdays-error').replaceWith(weekdayError);
+                        section.querySelector('.series-weekday-options').setAttribute('aria-invalid', weekdayError.hidden ? 'false' : 'true');
+                    }
+                    output.replaceWith(result);
+                    updateExcluded();
+                })
+                .catch(function(error) {
+                    if (error.name !== 'AbortError') {
+                        output.textContent = error.message;
+                        output.setAttribute('aria-busy', 'false');
+                    }
+                });
+        };
+        var previewTimeout;
+        var schedulePreview = function() {
+            clearTimeout(previewTimeout);
+            var incomplete = Array.from(section.querySelectorAll('select[required]:not(:disabled)')).some(function(select) {
+                return select.value === '';
+            }) || !section.querySelector('.series-weekly-days').hidden && !section.querySelector('.series-weekday-options input:checked');
+            if (incomplete) {
+                if (request) {
+                    request.abort();
+                }
+                var output = section.querySelector('#event-series-preview');
+                output.replaceChildren();
+                output.setAttribute('aria-busy', 'false');
+                return;
+            }
+            if (checked('enabled')) {
+                previewTimeout = setTimeout(preview, 400);
+            }
+        };
+        $(section).on('change', function(event) {
+            if (event.target.classList.contains('series-include-date')) {
+                updateExcluded();
+                return;
+            }
+            // remove error message of a required field as soon as it is filled
+            var field = event.target.closest('.input.error');
+            if (field && event.target.tagName === 'SELECT' && event.target.value !== '') {
+                field.classList.remove('error');
+                event.target.classList.remove('form-error');
+                field.querySelector('.error-message').remove();
+            }
+            if (event.target.closest('.series-weekday-options') && section.querySelector('.series-weekday-options input:checked')) {
+                section.querySelector('#series-weekdays-error').hidden = true;
+                section.querySelector('.series-weekday-options').setAttribute('aria-invalid', 'false');
+            }
+            update();
+            schedulePreview();
+        });
+        $(form).on('change', '#0-datumstart', schedulePreview);
+        $(form).on('event-dates-changed', update);
+        update();
+        if (checked('enabled') && !section.querySelector('#event-series-preview .series-preview-list, #event-series-preview .error-message')) {
+            schedulePreview();
+        }
+    },
+
     bindAddDateButton : function(dateHtml) {
 
         // remove select2 which is already initialized - it causes problems when the html is copied and pasted
         $('.date-time-wrapper select').select2('destroy');
 
-        var addDateButton = $('a.add-date-button');
+        var addDateButton = $('.add-date-button');
 
-        addDateButton.on('click', function() {
+        addDateButton.on('click', function(event) {
+            event.preventDefault();
+            if (this.disabled || $(this).closest('form').find('input[name="series[enabled]"]').prop('checked')) {
+                return;
+            }
             var wrapper = $(this).closest('.date-time-wrapper');
             wrapper.append(dateHtml);
             MappedRepairEvents.Helper.bindRemoveDateButton();
@@ -177,6 +349,7 @@ MappedRepairEvents.Helper = {
         });
         row.find('.datepicker-input').datepicker('destroy');
         row.find('.datepicker-input').datepicker();
+        row.closest('form').trigger('event-dates-changed');
     },
 
     /**
@@ -748,7 +921,7 @@ MappedRepairEvents.Helper = {
             + '&amp;layers=H&amp;marker=' + latitude + '%2C' + longitude;
     },
 
-    getCalEventHtml : function(ev, wuid, showDate, stringEventIsActive, stringEventIsInactive, stringEditEvent, stringDuplicateEvent, stringConfirmDeleteEvent, stringDeleteEvent, stringNoCategories) {
+    getCalEventHtml : function(ev, wuid, showDate, stringEventIsActive, stringEventIsInactive, stringEditEvent, stringDuplicateEvent, stringDeleteEvent, stringNoCategories) {
 
         var calEvent = '<div itemscope itemtype="http://schema.org/Event" class="calEvent ';
         calEvent += ev.status == 1 ? 'active' : 'inactive';
@@ -793,12 +966,15 @@ MappedRepairEvents.Helper = {
 
             if (ev.hasModifyPermissions) {
                 calEvent += '<div class="deleteEvent">';
+                const isSeriesOccurrence = ev.isSeriesOccurrence || ev.series_uid;
                 if (ev.isPast == '0') {
-                    calEvent += '<a class="editEvent button" href="/termine/edit/'+ev.uid+'">'+stringEditEvent+'</a>';
+                    // links which open a popup have no href: ctrl-click must not open the url without the popup
+                    const editAttributes = isSeriesOccurrence ? 'href="javascript:void(0);" data-edit-event-series="1" data-url="/termine/edit/'+ev.uid+'"' : 'href="/termine/edit/'+ev.uid+'"';
+                    calEvent += '<a class="editEvent button" '+editAttributes+'>'+stringEditEvent+'</a>';
                 }
                 calEvent += '<a class="dupEvent button" href="/termine/duplicate/'+ev.uid+'">'+stringDuplicateEvent+'</a>';
                 if (ev.isPast == '0') {
-                    calEvent += '<a class="delEvent button gray" href="/termine/delete/'+ev.uid+'" onclick="return confirm(\''+stringConfirmDeleteEvent+'\');">'+stringDeleteEvent+'</a>';
+                    calEvent += '<a class="delEvent delete-event button gray" href="javascript:void(0);" data-url="/termine/delete/'+ev.uid+'" data-event-uid="'+ev.uid+'" data-event-series="'+(isSeriesOccurrence ? '1' : '0')+'">'+stringDeleteEvent+'</a>';
                 }
                 calEvent += '</div>';
                 calEvent += '<div class="sc"></div><br />';
@@ -848,25 +1024,117 @@ MappedRepairEvents.Helper = {
         });
     },
 
-    bindDeleteEventButton : function() {
+    getFutureSeriesEventsLabel : function(eventUid) {
+        return fetch('/events/ajaxGetSeriesInfo/' + eventUid, {
+            headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+        })
+            .then(function(response) {
+                return response.ok ? response.json() : {};
+            })
+            .then(function(data) {
+                const count = data.futureSeriesEventsCount;
+                return count ? ' (' + count + ' ' + (count === 1 ? 'Termin' : 'Termine') + ')' : '';
+            })
+            .catch(function() {
+                return '';
+            });
+    },
 
-        $('a.delete-event').on('click', function() {
-            var message = 'Soll dieser Termin wirklich gelöscht werden?<br />Dies kann nicht rückgängig gemacht werden!';
-            var eventUid = $(this).data('event-uid');
-            Swal.fire({
-                ...MappedRepairEvents.Helper.getSwalDefaultProps(),
-                html: message,
-                showCancelButton: true,
-                confirmButtonText: 'Ja',
-                cancelButtonText: 'Nein',
+    bindEditEventSeriesLinks : function() {
+        $(document).on('click', 'a[data-edit-event-series]', function(event) {
+            event.preventDefault();
+            const url = new URL($(this).data('url'), window.location.origin);
+            const eventUid = url.pathname.split('/').pop();
+            MappedRepairEvents.Helper.getFutureSeriesEventsLabel(eventUid).then(function(countLabel) {
+                return Swal.fire({
+                    ...MappedRepairEvents.Helper.getSwalDefaultProps(),
+                    title: 'Dieser Termin ist Teil einer Terminserie',
+                    showDenyButton: true,
+                    confirmButtonText: 'Nur diesen Termin bearbeiten',
+                    denyButtonText: 'Diesen und alle zukünftigen Termine bearbeiten' + countLabel,
+                    denyButtonColor: 'var(--theme-color-a)',
+                    closeButtonAriaLabel: 'Dialog schließen',
+                    focusConfirm: false,
+                    customClass: {
+                        popup: 'event-series-edit-popup',
+                    },
+                });
             }).then(function(result) {
-                if (result.isConfirmed) {
-                    const url = '/termine/delete/' + eventUid;
-                    document.location.href = url;
+                if (result.isConfirmed || result.isDenied) {
+                    url.searchParams.set('scope', result.isDenied ? 'future_series_events' : 'event');
+                    window.location.assign(url);
                 }
             });
         });
+    },
 
+    bindDeleteEventButton : function() {
+        $(document).off('click.deleteEvent').on('click.deleteEvent', 'a.delete-event', function(event) {
+            event.preventDefault();
+            // data-url can contain refererParams (e.g. workshop-uid) to redirect to the same view after deleting
+            MappedRepairEvents.Helper.confirmDeleteEvent($(this).data('event-uid'), $(this).data('event-series') == 1, $(this).data('url'));
+        });
+    },
+
+    confirmDeleteEvent : function(eventUid, isSeriesOccurrence, url) {
+        if (isSeriesOccurrence) {
+            MappedRepairEvents.Helper.getFutureSeriesEventsLabel(eventUid).then(function(countLabel) {
+                return Swal.fire({
+                    ...MappedRepairEvents.Helper.getSwalDefaultProps(),
+                    title: 'Dieser Termin ist Teil einer Terminserie',
+                    text: 'Achtung: Das Löschen kann nicht rückgängig gemacht werden.',
+                    showDenyButton: true,
+                    confirmButtonText: 'Nur diesen Termin löschen',
+                    denyButtonText: 'Diesen und alle zukünftigen Termine löschen' + countLabel,
+                    closeButtonAriaLabel: 'Dialog schließen',
+                    focusConfirm: false,
+                    customClass: {
+                        popup: 'event-series-delete-popup',
+                        confirmButton: 'event-delete-button',
+                        denyButton: 'event-delete-button',
+                    },
+                });
+            }).then(function(result) {
+                if (result.isConfirmed || result.isDenied) {
+                    MappedRepairEvents.Helper.submitPostForm(url, {scope: result.isDenied ? 'future_series_events' : 'single'});
+                }
+            });
+            return;
+        }
+        Swal.fire({
+            ...MappedRepairEvents.Helper.getSwalDefaultProps(),
+            title: 'Soll dieser Termin wirklich gelöscht werden?',
+            text: 'Achtung: Das Löschen kann nicht rückgängig gemacht werden.',
+            confirmButtonText: 'Ja, diesen Termin löschen',
+            closeButtonAriaLabel: 'Dialog schließen',
+            focusConfirm: false,
+            customClass: {
+                confirmButton: 'event-delete-button',
+            },
+        }).then(function(result) {
+            if (result.isConfirmed) {
+                MappedRepairEvents.Helper.submitPostForm(url);
+            }
+        });
+    },
+
+    submitPostForm : function(url, data) {
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = url;
+        const fields = {
+            _csrfToken: $('meta[name="csrfToken"]').attr('content'),
+            ...data,
+        };
+        Object.keys(fields).forEach(function(name) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = fields[name];
+            form.appendChild(input);
+        });
+        document.body.appendChild(form);
+        form.submit();
     },
 
     bindDeleteInfoSheetButton : function() {
@@ -885,7 +1153,7 @@ MappedRepairEvents.Helper = {
             }).then(function(result) {
                 if (result.isConfirmed) {
                     var url = '/laufzettel/delete/' + infoSheetUid + '?refererParams=workshop-uid=' + workshopUid + ';event-uid=' + eventUid;
-                    document.location.href = url;
+                    MappedRepairEvents.Helper.submitPostForm(url);
                 }
             });
         });
@@ -1508,7 +1776,7 @@ MappedRepairEvents.Helper = {
                 cancelButtonText: 'Abbrechen',
             }).then(function(result) {
                 if (result.isConfirmed) {
-                    document.location.href = url;
+                    MappedRepairEvents.Helper.submitPostForm(url);
                 }
             });
 

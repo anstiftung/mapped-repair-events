@@ -71,11 +71,18 @@ class EventsController extends AdminAppController
                 'Events.uid' => 'DESC'
             ]
         ]);
+        $seriesUids = [];
         foreach($objects as $object) {
             if ($object->owner_user) {
                 $object->owner_user->revertPrivatizeData();
             }
+            if ($object->series_uid) {
+                $seriesUids[$object->series_uid] = true;
+            }
         }
+        /** @var \App\Model\Table\EventSeriesTable $eventSeriesTable */
+        $eventSeriesTable = $this->fetchTable('EventSeries');
+        $this->set('seriesDescriptions', $eventSeriesTable->getDescriptions(array_keys($seriesUids)));
         $this->set('objects', $objects);
 
         /** @var \App\Model\Table\UsersTable */

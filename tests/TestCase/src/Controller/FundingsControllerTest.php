@@ -121,7 +121,7 @@ class FundingsControllerTest extends AppTestCase
                 'datumstart' => '2025-01-01',
                 'status' => APP_ON,
                 'created' => '2020-01-01 00:00:00',
-            ]);
+            ], ['accessibleFields' => ['workshop_uid' => true, 'created' => true]]);
             $eventsTable->save($event);
             $i++;
         }
