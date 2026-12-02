@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace App\Model\Table;
 
+use Cake\Database\Expression\QueryExpression;
+
 /**
  * @extends \App\Model\Table\AppTable<\App\Model\Entity\UsersWorkshop>
  */
@@ -25,12 +27,26 @@ class UsersWorkshopsTable extends AppTable
 
     public function addApprovedUser(int $workshopUid, int $userUid): void
     {
-        $query = 'REPLACE INTO ' . $this->getTable() . ' (user_uid, workshop_uid, created, approved) VALUES(:userUid, :workshopUid, NOW(), NOW());';
-        $params = [
-            'workshopUid' => $workshopUid,
-            'userUid' => $userUid,
-        ];
-        $this->getConnection()->getDriver()->prepare($query)->execute($params);
+        $this->replaceUser($workshopUid, $userUid, true);
+    }
+
+    public function replaceUser(int $workshopUid, int $userUid, bool $approved): void
+    {
+        $this->getConnection()->transactional(function () use ($workshopUid, $userUid, $approved): void {
+            $this->deleteAll([
+                'user_uid' => $userUid,
+                'workshop_uid' => $workshopUid,
+            ]);
+            $this->insertQuery()
+                ->insert(['user_uid', 'workshop_uid', 'created', 'approved'])
+                ->values([
+                    'user_uid' => $userUid,
+                    'workshop_uid' => $workshopUid,
+                    'created' => new QueryExpression('NOW()'),
+                    'approved' => $approved ? new QueryExpression('NOW()') : null,
+                ])
+                ->execute();
+        });
     }
 
 }

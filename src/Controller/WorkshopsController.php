@@ -9,10 +9,8 @@ use Cake\Event\EventInterface;
 use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Utility\Hash;
-use Cake\Utility\Inflector;
 use Cake\ORM\Query;
 use Cake\View\JsonView;
-use App\Model\Table\CategoriesTable;
 use App\Model\Table\CountriesTable;
 use App\Model\Table\InfoSheetsTable;
 use App\Model\Table\PostsTable;
@@ -22,6 +20,7 @@ use App\Model\Entity\Worknews;
 use App\Mailer\AppMailer;
 use App\Model\Entity\Workshop;
 use Cake\Http\Response;
+use Cake\Database\Expression\QueryExpression;
 use Cake\Datasource\EntityInterface;
 use App\Model\Entity\User;
 
@@ -916,32 +915,15 @@ class WorkshopsController extends AppController
 
     }
 
-    /**
-     * @return array<string, string>
-     */
-    private function checkType(string $type): array
-    {
-        if ($type != 'user') {
-            throw new NotFoundException('wrong type');
-        }
-
-        return [
-            'pluralized' => Inflector::pluralize($type),
-            'upperPluralized' => ucfirst(Inflector::pluralize($type)),
-            'resignMessage' => 'Du bist aus der Initiative ausgetreten.',
-            'refuseMessage' => '%name% wurde erfolgreich als Mitarbeiter abgelehnt.',
-            'approveMessage' => '%name% wurde erfolgreich als Mitarbeiter bestätigt und per E-Mail benachrichtigt.',
-        ];
-    }
-
     private function prepareUserWorkshopActions(): Workshop
     {
         if (! $this->isLoggedIn()) {
             throw new NotFoundException('nicht eingeloggt');
         }
 
-        $type = $this->request->getParam('pass')[0];
-        $preparedType = $this->checkType($type);
+        if ($this->request->getParam('pass')[0] != 'user') {
+            throw new NotFoundException('wrong type');
+        }
 
         $userUid = (int) $this->request->getParam('pass')[1];
         $workshopUid = (int) $this->request->getParam('pass')[2];
@@ -950,14 +932,10 @@ class WorkshopsController extends AppController
             throw new NotFoundException('wrong parameters');
         }
 
-        switch ($type) {
-            case 'user':
-                $usersAssociation = $this->Workshop->getAssociation('Users');
-                $usersAssociation->setConditions([
-                    'Users.uid' => $userUid
-                ]);
-                break;
-        }
+        $usersAssociation = $this->Workshop->getAssociation('Users');
+        $usersAssociation->setConditions([
+            'Users.uid' => $userUid
+        ]);
 
         $query = $this->Workshop->find('all',
         conditions: [
@@ -977,14 +955,14 @@ class WorkshopsController extends AppController
         }
         $workshop = $query->first();
         if (!$workshop instanceof Workshop) {
-            throw new NotFoundException('workshopUid: ' . $workshopUid . ' no ' . $type . '-workshop relation with userUid ' . $userUid . ' or not logged in as admin');
+            throw new NotFoundException('workshopUid: ' . $workshopUid . ' no user-workshop relation with userUid ' . $userUid . ' or not logged in as admin');
         }
         foreach($workshop->users as $user) {
             $user->revertPrivatizeData();
         }
 
-        if (empty($workshop->{$preparedType['pluralized']})) {
-            throw new NotFoundException('workshopUid: ' . $workshopUid . ' no ' . $type . '-workshop relation with userUid ' . $userUid . ' or not logged in as admin');
+        if (empty($workshop->users)) {
+            throw new NotFoundException('workshopUid: ' . $workshopUid . ' no user-workshop relation with userUid ' . $userUid . ' or not logged in as admin');
         }
 
         return $workshop;
@@ -992,18 +970,15 @@ class WorkshopsController extends AppController
 
     public function userApprove(): Response
     {
-        $type = $this->request->getParam('pass')[0];
-        $preparedType = $this->checkType($type);
         $workshop = $this->prepareUserWorkshopActions();
         $userEntity = $this->getUserEntity($workshop);
-        $query = 'UPDATE ' . $preparedType['pluralized'] . '_workshops SET approved = NOW() WHERE workshop_uid = :workshopUid AND ' . $type . '_uid = :typeUid;';
-        $params = [
-            'workshopUid' => $workshop->uid,
-            'typeUid' => $workshop->users[0]->uid
-        ];
-
-        $workshopsTable = $this->getTableLocator()->get('Workshops');
-        $workshopsTable->getConnection()->getDriver()->prepare($query)->execute($params);
+        $this->getTableLocator()->get('UsersWorkshops')->updateAll(
+            ['approved' => new QueryExpression('NOW()')],
+            [
+                'workshop_uid' => $workshop->uid,
+                'user_uid' => $userEntity->uid,
+            ]
+        );
 
         /* START email-versand an anfrage-steller */
         $email = new AppMailer();
@@ -1017,39 +992,32 @@ class WorkshopsController extends AppController
             ->addToQueue();
         /* END email-versand an anfrage-steller */
 
-        $this->AppFlash->setFlashMessage(str_replace('%name%', $userEntity->name, $preparedType['approveMessage']));
+        $this->AppFlash->setFlashMessage($userEntity->name . ' wurde erfolgreich als Mitarbeiter bestätigt und per E-Mail benachrichtigt.');
         return $this->redirect($this->referer());
     }
 
     public function userRefuse(): Response
     {
-        $preparedType = $this->checkType($this->request->getParam('pass')[0]);
-        $workshop = $this->userDelete($this->request->getParam('pass')[0]);
+        $workshop = $this->userDelete();
         $userEntity = $this->getUserEntity($workshop);
-        $this->AppFlash->setFlashMessage(str_replace('%name%', $userEntity->name, $preparedType['refuseMessage']));
+        $this->AppFlash->setFlashMessage($userEntity->name . ' wurde erfolgreich als Mitarbeiter abgelehnt.');
         return $this->redirect($this->referer());
     }
 
     public function userResign(): Response
     {
-        $preparedType = $this->checkType($this->request->getParam('pass')[0]);
-        $workshop = $this->userDelete($this->request->getParam('pass')[0]);
-        $userEntity = $this->getUserEntity($workshop);
-        $this->AppFlash->setFlashMessage(str_replace('%name%', $userEntity->name, $preparedType['resignMessage']));
+        $this->userDelete();
+        $this->AppFlash->setFlashMessage('Du bist aus der Initiative ausgetreten.');
         return $this->redirect($this->referer());
     }
 
-    public function userDelete(string $type): Workshop
+    private function userDelete(): Workshop
     {
-        $preparedType = $this->checkType($type);
         $workshop = $this->prepareUserWorkshopActions();
-        $query = 'DELETE FROM '.$preparedType['pluralized'] . '_workshops'.' WHERE workshop_uid = :workshopUid AND ' . $type . '_uid = :typeUid;';
-        $params = [
-            'workshopUid' => $workshop->uid,
-            'typeUid' => $workshop->users[0]->uid
-        ];
-        $workshopsTable = $this->getTableLocator()->get('Workshops');
-        $workshopsTable->getConnection()->getDriver()->prepare($query)->execute($params);
+        $this->getTableLocator()->get('UsersWorkshops')->deleteAll([
+            'workshop_uid' => $workshop->uid,
+            'user_uid' => $this->getUserEntity($workshop)->uid,
+        ]);
         return $workshop;
     }
 
@@ -1085,19 +1053,10 @@ class WorkshopsController extends AppController
                 throw new NotFoundException('wrong parameters');
             }
 
-            $query = 'REPLACE INTO users_workshops (user_uid, workshop_uid, created) VALUES(:userUid, :workshopUid, NOW());';
-            $params = [
-                'workshopUid' => $workshopUid,
-                'userUid' => $userUid,
-            ];
-            $workshopsTable = $this->getTableLocator()->get('Workshops');
-            $workshopsTable->getConnection()->getDriver()->prepare($query)->execute($params);
-
-            // immediately approve relation, if done by admin
-            if ($this->isAdmin()) {
-                $query = 'UPDATE users_workshops SET approved = NOW() WHERE workshop_uid = :workshopUid AND user_uid = :userUid';
-                $workshopsTable->getConnection()->getDriver()->prepare($query)->execute($params);
-            }
+            // relation is immediately approved, if done by admin
+            /** @var \App\Model\Table\UsersWorkshopsTable */
+            $usersWorkshopsTable = $this->getTableLocator()->get('UsersWorkshops');
+            $usersWorkshopsTable->replaceUser($workshopUid, $userUid, $this->isAdmin());
 
             $usersTable = $this->getTableLocator()->get('Users');
             $subject = 'Anfrage zur Mitarbeit bei deiner Initiative';

@@ -74,6 +74,34 @@ class WorkshopsPolicy implements RequestPolicyInterface
             return false;
         }
 
+        if (in_array($request->getParam('action'), ['userApprove', 'userRefuse', 'userResign'])) {
+
+            if (is_null($identity)) {
+                return false;
+            }
+
+            if ($identity->isAdmin()) {
+                return true;
+            }
+
+            $pass = $request->getParam('pass');
+            $userUid = (int) ($pass[1] ?? 0);
+            $workshopUid = (int) ($pass[2] ?? 0);
+
+            // users can only resign themselves
+            if ($request->getParam('action') == 'userResign') {
+                return $userUid > 0 && $userUid === (int) $identity->uid;
+            }
+
+            // approving and refusing team members is only allowed for approved orgas of the workshop
+            $workshopsTable = TableRegistry::getTableLocator()->get('Workshops');
+            $workshop = $workshopsTable->getWorkshopForIsUserInOrgaTeamCheck($workshopUid);
+            if ($workshop === null) {
+                return false;
+            }
+            return $workshopsTable->isUserInOrgaTeam($identity, $workshop);
+        }
+
         return true;
 
     }
