@@ -107,4 +107,33 @@ class ImageUploadTraitTest extends AppTestCase
         }
     }
 
+
+    public function testIsValidImage(): void
+    {
+        /** @var EventsTable $eventsTable */
+        $eventsTable = $this->getTableLocator()->get('Events');
+        foreach (['123.jpg', '123.jpg?1700000000', '5.JPEG', '7.png', '8.gif', '9.jfif?123'] as $image) {
+            $this->assertTrue($eventsTable->isValidImage($image), $image);
+        }
+        foreach (['', 'abc.jpg', '123.php', '123.jpg.php', '../123.jpg', '123.jpg/../456.jpg', 'sub/123.jpg', '123.jpg ', ' 123.jpg'] as $image) {
+            $this->assertFalse($eventsTable->isValidImage($image), $image);
+            $this->assertSame([], $eventsTable->getImageFiles($image), $image);
+        }
+    }
+
+    public function testCopyForeignImageWithInvalidImageClearsImage(): void
+    {
+        /** @var EventsTable $eventsTable */
+        $eventsTable = $this->getTableLocator()->get('Events');
+        $event = $eventsTable->find()->firstOrFail();
+        $uid = (int) $event->get('uid');
+        $eventsTable->updateAll(['image' => '../123.jpg'], ['uid' => $uid]);
+
+        $event = $eventsTable->get($uid);
+        $eventsTable->copyForeignImage($event);
+
+        $this->assertSame('', $event->get('image'));
+        $this->assertSame('', (string) $eventsTable->get($uid)->get('image'));
+    }
+
 }

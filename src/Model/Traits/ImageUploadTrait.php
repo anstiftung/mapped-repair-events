@@ -30,6 +30,11 @@ trait ImageUploadTrait {
         });
     }
 
+    public function isValidImage(string $image): bool
+    {
+        return (bool) preg_match('/^\d+\.(jpe?g|jfif|png|gif)$/i', explode('?', $image)[0]);
+    }
+
     /**
      * every object has its own image file named by its uid (e.g. "123.jpg?1700000000")
      */
@@ -45,6 +50,9 @@ trait ImageUploadTrait {
      */
     public function getImageFiles(string $image): array
     {
+        if (!$this->isValidImage($image)) {
+            return [];
+        }
         $htmlHelper = Configure::read('AppConfig.htmlHelper');
         $fileName = explode('?', $image)[0];
         $methods = ['getOriginalImage'];
@@ -68,6 +76,12 @@ trait ImageUploadTrait {
         if ($image === '' || str_starts_with($image, $uid . '.')) {
             return;
         }
+        if (!$this->isValidImage($image)) {
+            $this->updateAll(['image' => ''], ['uid' => $uid]);
+            $entity->set('image', '');
+            $entity->setDirty('image', false);
+            return;
+        }
         $ownImage = $this->getImageForUid($image, $uid);
         $this->copyImage($image, $ownImage);
         $this->updateAll(['image' => $ownImage], ['uid' => $uid]);
@@ -81,6 +95,9 @@ trait ImageUploadTrait {
     public function copyImage(string $sourceImage, string $targetImage): void
     {
         $targetFiles = $this->getImageFiles($targetImage);
+        if ($targetFiles === []) {
+            return;
+        }
         foreach ($this->getImageFiles($sourceImage) as $index => $sourceFile) {
             if (is_file($sourceFile)) {
                 copy($sourceFile, $targetFiles[$index]);
