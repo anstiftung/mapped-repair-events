@@ -177,7 +177,7 @@ class InternController extends AdminAppController
         $this->autoRender = false;
         $this->Photo = $this->getTableLocator()->get('Photos');
 
-        $objectUid = $this->request->getData('uid');
+        $objectUid = (int) $this->request->getData('uid');
         $objectType = $this->request->getData('objectType');
         $files = [];
         if (! empty($this->request->getData('files'))) {
@@ -258,7 +258,7 @@ class InternController extends AdminAppController
     {
         $this->autoRender = false;
 
-        $uid = $this->request->getData('uid');
+        $uid = (int) $this->request->getData('uid');
         $objectType = $this->request->getData('objectType');
         $filename = $this->request->getData('filename');
 
