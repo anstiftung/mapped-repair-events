@@ -174,7 +174,7 @@ class AppController extends Controller
         return $previewConditions;
     }
 
-    public function setContext(EntityInterface $object): void
+    protected function setContext(EntityInterface $object): void
     {
         $className = Inflector::classify($this->name);
         $this->set('context', [
@@ -187,7 +187,7 @@ class AppController extends Controller
      * @param array<string, string> $metaTags
      * @return array<string, string>
      */
-    public function mergeCustomMetaTags(array $metaTags, EntityInterface $object): array
+    protected function mergeCustomMetaTags(array $metaTags, EntityInterface $object): array
     {
         if (!empty($object->metatag) && !empty($object->metatag->title)) {
             $metaTags['title'] = $object->metatag->title;
@@ -201,24 +201,24 @@ class AppController extends Controller
         return $metaTags;
     }
 
-    public function getPreparedReferer(): string
+    protected function getPreparedReferer(): string
     {
         return htmlspecialchars_decode((string) $this->getRequest()->getData('referer'));
     }
 
-    public function setReferer(): void
+    protected function setReferer(): void
     {
         $this->set('referer', $this->getReferer());
     }
 
-    public function getReferer(): string
+    protected function getReferer(): string
     {
         $referer = $this->request->getData('referer') ?? $_SERVER['HTTP_REFERER'] ?? '/';
         $referer = $this->addRefererParamsToUrl($referer);
         return $referer;
     }
 
-    public function addRefererParamsToUrl(string $url): string
+    protected function addRefererParamsToUrl(string $url): string
     {
         if ($this->getRequest()->getQuery('refererParams')) {
             if (!str_contains($url, 'refererParams=')) {
@@ -276,7 +276,7 @@ class AppController extends Controller
         return $entity;
     }
 
-    public function setIsCurrentlyUpdated(int $uid): void
+    protected function setIsCurrentlyUpdated(int $uid): void
     {
         $this->set('isCurrentlyUpdated', $this->isCurrentlyUpdated((int) $uid) ? '1' : '0');
     }
