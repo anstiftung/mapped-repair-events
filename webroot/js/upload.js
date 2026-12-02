@@ -115,8 +115,8 @@ MappedRepairEvents.Upload = {
 
     addRotateButtons : function(imageContainer) {
 
-        imageContainer.append('<a title="gegen den Uhrzeigersinn drehen" class="modify-icon img-rotate-acw" href="javascript:void(0);"><i class="fas fa-undo fa-border"></a>');
-        imageContainer.append('<a title="im Uhrzeigersinn drehen" class="modify-icon img-rotate-cw" href="javascript:void(0);"><i class="fas fa-redo fa-border"></a>');
+        imageContainer.append('<a title="gegen den Uhrzeigersinn drehen" class="modify-icon img-rotate-acw" href="javascript:void(0);"><i class="fas fa-undo"></i></a>');
+        imageContainer.append('<a title="im Uhrzeigersinn drehen" class="modify-icon img-rotate-cw" href="javascript:void(0);"><i class="fas fa-redo"></i></a>');
 
         imageContainer.find('.img-rotate-acw').on('click', function() {
             MappedRepairEvents.Upload.rotateImage($(this), 'CW'); //SIC
@@ -130,7 +130,7 @@ MappedRepairEvents.Upload = {
 
     addDeleteButton : function(isMultiple, container, deleteImageText, onDelete, dialogContainer) {
 
-        var imageButton = $('<a title="löschen" class="modify-icon img-delete" href="javascript:void(0);"><i class="far fa-trash-alt fa-border"></a>');
+        var imageButton = $('<a title="löschen" class="modify-icon img-delete" href="javascript:void(0);"><i class="far fa-trash-alt"></i></a>');
         imageButton.prependTo(container);
 
         container.find('a.img-delete').on('click', function(e) {
