@@ -38,17 +38,13 @@ class AdminPolicy implements RequestPolicyInterface
                 return $identity !== null;
             }
 
+            // orgas delete their own fundings via FundingsController::delete (checked in FundingsPolicy)
             if (in_array($request->getParam('action'), [
                 'ajaxSetObjectStatusToDeleted',
                 'ajaxDeleteObject',
-                ])) {
-                return $identity->isAdmin();
-            }
-
-            if (in_array($request->getParam('action'), [
                 'ajaxDeleteFunding',
                 ])) {
-                return $identity->isAdmin() || $identity->isOrga();
+                return $identity->isAdmin();
             }
 
         }

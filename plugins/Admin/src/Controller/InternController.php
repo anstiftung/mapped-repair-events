@@ -382,7 +382,7 @@ class InternController extends AdminAppController
     {
         $this->request = $this->request->withParam('_ext', 'json');
         
-        $uid = $this->request->getData('id');
+        $uid = (int) $this->request->getData('id');
         $fundingsTable = $this->getTableLocator()->get('Fundings');
         $fundingsTable->deleteCustom($uid);
 
