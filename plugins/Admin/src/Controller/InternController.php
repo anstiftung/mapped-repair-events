@@ -20,6 +20,7 @@ use App\Model\Table\KnowledgesTable;
 use Cake\View\JsonView;
 use App\Model\Table\FundingsTable;
 use Cake\Http\Response;
+use Cake\Http\Exception\BadRequestException;
 use Intervention\Image\Colors\Rgb\Colorspace as RgbColorspace;
 use Intervention\Image\Alignment;
 
@@ -61,6 +62,13 @@ class InternController extends AdminAppController
             throw new \Exception('mime type not supported');
         }
 
+    }
+
+    private function checkImageFilename(mixed $filename): void
+    {
+        if (!preg_match('#^/(tmp/images|files/multiple/thumbs-800)/[a-zA-Z0-9]+\.(jpg|png|gif)$#', (string) $filename)) {
+            throw new BadRequestException('invalid filename');
+        }
     }
 
     public function ajaxMiniUploadFormTmpImageUpload(): void
@@ -126,6 +134,8 @@ class InternController extends AdminAppController
     {
         $this->autoRender = false;
 
+        $this->checkImageFilename($this->request->getData('filename'));
+
         // check if uploaded file is image file
         $uploadedFile = $_SERVER['DOCUMENT_ROOT'] . $this->request->getData('filename');
 
@@ -182,6 +192,9 @@ class InternController extends AdminAppController
         $files = [];
         if (! empty($this->request->getData('files'))) {
             $files = $this->request->getData('files');
+        }
+        foreach ($files as $file) {
+            $this->checkImageFilename($file['filename'] ?? '');
         }
 
         /* START thumbs erstellen */
@@ -261,6 +274,7 @@ class InternController extends AdminAppController
         $uid = (int) $this->request->getData('uid');
         $objectType = $this->request->getData('objectType');
         $filename = $this->request->getData('filename');
+        $this->checkImageFilename($filename);
 
         // datei in uid.extension umbenennen
         $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
