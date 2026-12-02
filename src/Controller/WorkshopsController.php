@@ -38,6 +38,7 @@ class WorkshopsController extends AppController
     {
 
         parent::beforeFilter($event);
+        $this->FormProtection->setConfig('unlockedActions', ['userApprove', 'userRefuse', 'userResign']);
         $this->Workshop = $this->getTableLocator()->get('Workshops');
         $this->Authentication->allowUnauthenticated([
             'ajaxGetAllWorkshopsForMap',
@@ -982,6 +983,7 @@ class WorkshopsController extends AppController
 
     public function userApprove(): Response
     {
+        $this->request->allowMethod(['post']);
         $workshop = $this->prepareUserWorkshopActions();
         $userEntity = $this->getUserEntity($workshop);
         $this->getTableLocator()->get('UsersWorkshops')->updateAll(
@@ -1010,6 +1012,7 @@ class WorkshopsController extends AppController
 
     public function userRefuse(): Response
     {
+        $this->request->allowMethod(['post']);
         $workshop = $this->userDelete();
         $userEntity = $this->getUserEntity($workshop);
         $this->AppFlash->setFlashMessage($userEntity->name . ' wurde erfolgreich als Mitarbeiter abgelehnt.');
@@ -1018,6 +1021,7 @@ class WorkshopsController extends AppController
 
     public function userResign(): Response
     {
+        $this->request->allowMethod(['post']);
         $this->userDelete();
         $this->AppFlash->setFlashMessage('Du bist aus der Initiative ausgetreten.');
         return $this->redirect($this->referer());

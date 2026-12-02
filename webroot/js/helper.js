@@ -1096,7 +1096,7 @@ MappedRepairEvents.Helper = {
                 });
             }).then(function(result) {
                 if (result.isConfirmed || result.isDenied) {
-                    MappedRepairEvents.Helper.submitDeleteEventSeriesForm(url, result.isDenied ? 'future_series_events' : 'single');
+                    MappedRepairEvents.Helper.submitPostForm(url, {scope: result.isDenied ? 'future_series_events' : 'single'});
                 }
             });
             return;
@@ -1113,18 +1113,18 @@ MappedRepairEvents.Helper = {
             },
         }).then(function(result) {
             if (result.isConfirmed) {
-                document.location.href = url;
+                MappedRepairEvents.Helper.submitPostForm(url);
             }
         });
     },
 
-    submitDeleteEventSeriesForm : function(url, scope) {
+    submitPostForm : function(url, data) {
         const form = document.createElement('form');
         form.method = 'post';
         form.action = url;
         const fields = {
             _csrfToken: $('meta[name="csrfToken"]').attr('content'),
-            scope: scope,
+            ...data,
         };
         Object.keys(fields).forEach(function(name) {
             const input = document.createElement('input');
@@ -1153,7 +1153,7 @@ MappedRepairEvents.Helper = {
             }).then(function(result) {
                 if (result.isConfirmed) {
                     var url = '/laufzettel/delete/' + infoSheetUid + '?refererParams=workshop-uid=' + workshopUid + ';event-uid=' + eventUid;
-                    document.location.href = url;
+                    MappedRepairEvents.Helper.submitPostForm(url);
                 }
             });
         });
@@ -1776,7 +1776,7 @@ MappedRepairEvents.Helper = {
                 cancelButtonText: 'Abbrechen',
             }).then(function(result) {
                 if (result.isConfirmed) {
-                    document.location.href = url;
+                    MappedRepairEvents.Helper.submitPostForm(url);
                 }
             });
 

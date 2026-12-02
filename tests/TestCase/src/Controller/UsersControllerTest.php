@@ -448,7 +448,7 @@ class UsersControllerTest extends AppTestCase
         // 2. manually remove workshop relation
         $ownerAndAssociatedWorkshopId = 2;
         $this->loginAsAdmin();
-        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopResign('user', $userUid, $ownerAndAssociatedWorkshopId));
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopResign('user', $userUid, $ownerAndAssociatedWorkshopId));
 
         // 3. successfully delete user
         $user = $usersTable->get($userUid,

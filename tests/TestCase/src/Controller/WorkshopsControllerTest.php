@@ -222,7 +222,7 @@ class WorkshopsControllerTest extends AppTestCase
     {
         $this->addPendingUserToWorkshop(3, 2);
         $this->loginAsRepairhelper();
-        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopApprove('user', 3, 2));
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopApprove('user', 3, 2));
         $this->assertNull($this->getUserWorkshopRelation(3, 2)->approved);
     }
 
@@ -230,7 +230,7 @@ class WorkshopsControllerTest extends AppTestCase
     {
         $this->addPendingUserToWorkshop(3, 2);
         $this->loginAsOrga();
-        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopApprove('user', 3, 2));
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopApprove('user', 3, 2));
         $this->assertRedirect();
         $this->assertNotNull($this->getUserWorkshopRelation(3, 2)->approved);
     }
@@ -239,7 +239,7 @@ class WorkshopsControllerTest extends AppTestCase
     {
         $this->addPendingUserToWorkshop(3, 2);
         $this->loginAsRepairhelper();
-        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopRefuse('user', 1, 2));
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopRefuse('user', 1, 2));
         $this->assertNotNull($this->getUserWorkshopRelation(1, 2));
     }
 
@@ -247,7 +247,7 @@ class WorkshopsControllerTest extends AppTestCase
     {
         $this->addPendingUserToWorkshop(3, 2);
         $this->loginAsOrga();
-        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopRefuse('user', 3, 2));
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopRefuse('user', 3, 2));
         $this->assertRedirect();
         $this->assertNull($this->getUserWorkshopRelation(3, 2));
     }
@@ -256,12 +256,32 @@ class WorkshopsControllerTest extends AppTestCase
     {
         $this->addPendingUserToWorkshop(3, 2);
         $this->loginAsRepairhelper();
-        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopResign('user', 1, 2));
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopResign('user', 1, 2));
         $this->assertNotNull($this->getUserWorkshopRelation(1, 2));
 
-        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopResign('user', 3, 2));
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopResign('user', 3, 2));
         $this->assertRedirect();
         $this->assertNull($this->getUserWorkshopRelation(3, 2));
+    }
+
+    public function testUserActionsNotAllowedViaGet(): void
+    {
+        $this->executeLogFileAssertions = false;
+        $this->addPendingUserToWorkshop(3, 2);
+        $this->loginAsOrga();
+        $htmlHelper = Configure::read('AppConfig.htmlHelper');
+
+        $this->get($htmlHelper->urlUserWorkshopApprove('user', 3, 2));
+        $this->assertResponseCode(405);
+        $this->assertNull($this->getUserWorkshopRelation(3, 2)->approved);
+
+        $this->get($htmlHelper->urlUserWorkshopRefuse('user', 3, 2));
+        $this->assertResponseCode(405);
+        $this->assertNotNull($this->getUserWorkshopRelation(3, 2));
+
+        $this->get($htmlHelper->urlUserWorkshopResign('user', 1, 2));
+        $this->assertResponseCode(405);
+        $this->assertNotNull($this->getUserWorkshopRelation(1, 2));
     }
 
     public function testUserDeleteIsNotReachableAsAction(): void

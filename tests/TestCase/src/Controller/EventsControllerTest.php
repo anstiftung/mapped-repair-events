@@ -892,14 +892,34 @@ class EventsControllerTest extends AppTestCase
         }
     }
 
-    public function testSeriesDeleteGetRedirectsWithoutDeleting(): void
+    public function testSeriesDeleteViaGetIsNotAllowed(): void
     {
+        $this->executeLogFileAssertions = false;
         $this->createSeriesThroughForm();
         $table = $this->getTableLocator()->get('Events');
         $event = $table->find()->where(['series_uid IS NOT' => null])->firstOrFail();
         $this->get(Configure::read('AppConfig.htmlHelper')->urlEventDelete($event->uid));
-        $this->assertRedirect('/');
+        $this->assertResponseCode(405);
         $this->assertEquals(APP_ON, $table->get($event->uid)->status);
+    }
+
+    public function testDeleteEventViaGetIsNotAllowed(): void
+    {
+        $this->executeLogFileAssertions = false;
+        $this->loginAsOrga();
+        $table = $this->getTableLocator()->get('Events');
+        $statusBefore = $table->get(6)->status;
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlEventDelete(6));
+        $this->assertResponseCode(405);
+        $this->assertEquals($statusBefore, $table->get(6)->status);
+    }
+
+    public function testDeleteEventViaPost(): void
+    {
+        $this->loginAsOrga();
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlEventDelete(6));
+        $this->assertRedirect();
+        $this->assertEquals(APP_DELETED, $this->getTableLocator()->get('Events')->get(6)->status);
     }
 
     public function testMyEventsKeepsWorkshopOpenAfterEditAndDelete(): void
@@ -1242,7 +1262,7 @@ class EventsControllerTest extends AppTestCase
         $eventsTable->save($event);
 
         $this->loginAsOrga();
-        $this->get(Configure::read('AppConfig.htmlHelper')->urlEventDelete(6));
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlEventDelete(6));
         $this->runAndAssertQueue();
 
         $event = $eventsTable->get($eventUid);
@@ -1255,7 +1275,7 @@ class EventsControllerTest extends AppTestCase
     public function testDeleteEventWithoutInfoMail(): void
     {
         $this->loginAsOrga();
-        $this->get(Configure::read('AppConfig.htmlHelper')->urlEventDelete(6));
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlEventDelete(6));
         $this->runAndAssertQueue();
 
         $eventsTable = $this->getTableLocator()->get('Events');

@@ -291,6 +291,8 @@ class EventsController extends AppController
 
     public function delete(int $eventUid): Response
     {
+        $this->request->allowMethod(['post', 'delete']);
+
         $event = $this->Event->find('all',
             conditions: [
                 'Events.uid' => $eventUid,
@@ -343,9 +345,6 @@ class EventsController extends AppController
     private function deleteSeriesOccurrence(Event $event): Response
     {
         $redirectUrl = $this->getReferer();
-        if (!$this->request->is('post')) {
-            return $this->redirect($redirectUrl);
-        }
         $scope = $this->request->getData('scope');
         if (!in_array($scope, [self::DELETE_SCOPE_EVENT, self::DELETE_SCOPE_FUTURE_SERIES_EVENTS], true)) {
             $this->AppFlash->setFlashError('Bitte wähle, welche Termine gelöscht werden sollen.');
