@@ -71,7 +71,8 @@ class InternController extends AdminAppController
         $upload = $this->getRequest()->getData('upload');
 
         // non-image files will return false
-        if (!in_array(mime_content_type($upload->getStream()->getMetadata('uri')), [
+        $mimeType = (string) mime_content_type($upload->getStream()->getMetadata('uri'));
+        if (!in_array($mimeType, [
             'image/jpeg',
             'image/png',
             'image/gif'
@@ -83,14 +84,20 @@ class InternController extends AdminAppController
             ]));
         }
 
-        $extension = strtolower(pathinfo($upload->getClientFilename(), PATHINFO_EXTENSION));
+        // never use the extension of the client filename (e.g. "image.php")
+        $extension = $this->getExtension($mimeType);
         $filename = StringComponent::createRandomString(10) . '.' . $extension;
         $filenameWithPath = Configure::read('AppConfig.tmpUploadImagesDir') . '/' . $filename;
         $upload->moveTo(WWW_ROOT . $filenameWithPath);
 
         $absoluteFilePath = WWW_ROOT . $filenameWithPath;
         $manager = new ImageManager(new Driver());
-        $image = $manager->decodePath($absoluteFilePath);
+        try {
+            $image = $manager->decodePath($absoluteFilePath);
+        } catch (\Throwable $e) {
+            @unlink($absoluteFilePath);
+            throw $e;
+        }
 
         if (! ($image->colorspace() instanceof RgbColorspace)) {
             @unlink($absoluteFilePath);
@@ -101,8 +108,13 @@ class InternController extends AdminAppController
             ]));
         }
 
-        $image->scale(Configure::read('AppConfig.tmpUploadFileSize'))
-            ->save($absoluteFilePath);
+        try {
+            $image->scale(Configure::read('AppConfig.tmpUploadFileSize'))
+                ->save($absoluteFilePath);
+        } catch (\Throwable $e) {
+            @unlink($absoluteFilePath);
+            throw $e;
+        }
 
         die(json_encode([
             'status' => 1,
@@ -165,7 +177,7 @@ class InternController extends AdminAppController
         $this->autoRender = false;
         $this->Photo = $this->getTableLocator()->get('Photos');
 
-        $objectUid = $this->request->getData('uid');
+        $objectUid = (int) $this->request->getData('uid');
         $objectType = $this->request->getData('objectType');
         $files = [];
         if (! empty($this->request->getData('files'))) {
@@ -246,7 +258,7 @@ class InternController extends AdminAppController
     {
         $this->autoRender = false;
 
-        $uid = $this->request->getData('uid');
+        $uid = (int) $this->request->getData('uid');
         $objectType = $this->request->getData('objectType');
         $filename = $this->request->getData('filename');
 
@@ -323,7 +335,7 @@ class InternController extends AdminAppController
     {
         $this->request = $this->request->withParam('_ext', 'json');
         
-        $uid = $this->request->getData('id');
+        $uid = (int) $this->request->getData('id');
         $fundingsTable = $this->getTableLocator()->get('Fundings');
         $fundingsTable->deleteCustom($uid);
 

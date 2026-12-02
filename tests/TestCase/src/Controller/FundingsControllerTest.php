@@ -10,6 +10,7 @@ use App\Test\TestCase\Traits\LogFileAssertionsTrait;
 use App\Test\TestCase\Traits\LoginTrait;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\Core\Configure;
+use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\Event\EventInterface;
 use App\Test\Mock\GeoServiceMock;
 use Cake\Controller\Controller;
@@ -542,6 +543,52 @@ class FundingsControllerTest extends AppTestCase
         $this->prepareWorkshopForFunding($testWorkshopUid);
         $this->get(Configure::read('AppConfig.htmlHelper')->urlFundings());
         $this->assertResponseOk();
+    }
+
+    private function createFundingOfOtherOwner(): Funding
+    {
+        $fundingsupportersTable = $this->getTableLocator()->get('Fundingsupporters');
+        $fundingsupporter = $fundingsupportersTable->newEmptyEntity();
+        $fundingsupporter->name = '';
+        $fundingsupportersTable->saveOrFail($fundingsupporter);
+        $fundingdatasTable = $this->getTableLocator()->get('Fundingdatas');
+        $fundingdata = $fundingdatasTable->newEmptyEntity();
+        $fundingdata->description = '';
+        $fundingdatasTable->saveOrFail($fundingdata);
+
+        $fundingsTable = $this->getTableLocator()->get('Fundings');
+        return $fundingsTable->saveOrFail($fundingsTable->newEntity([
+            'workshop_uid' => 11,
+            'owner' => 3,
+            'fundingsupporter_id' => $fundingsupporter->id,
+            'fundingdata_id' => $fundingdata->id,
+        ], ['accessibleFields' => ['workshop_uid' => true, 'owner' => true, 'fundingsupporter_id' => true, 'fundingdata_id' => true]]));
+    }
+
+    public function testAjaxDeleteFundingNotAllowedForOrga(): void
+    {
+        $funding = $this->createFundingOfOtherOwner();
+
+        // json body: id is an integer (tokens are not added automatically for raw bodies)
+        $this->loginAsOrga();
+        $csrfToken = (new CsrfProtectionMiddleware())->createToken();
+        $this->cookie('csrfToken', $csrfToken);
+        $this->configRequest(['headers' => [
+            'Content-Type' => 'application/json',
+            'Accept' => 'application/json',
+            'X-CSRF-Token' => $csrfToken,
+        ]]);
+        $this->post('/admin/intern/ajaxDeleteFunding', (string) json_encode(['id' => $funding->uid]));
+        $this->assertNotEmpty($this->getTableLocator()->get('Fundings')->find()->where(['uid' => $funding->uid])->first());
+    }
+
+    public function testAjaxDeleteFundingAsAdmin(): void
+    {
+        $funding = $this->createFundingOfOtherOwner();
+        $this->loginAsAdmin();
+        $this->post('/admin/intern/ajaxDeleteFunding', ['id' => $funding->uid]);
+        $this->assertResponseOk();
+        $this->assertEmpty($this->getTableLocator()->get('Fundings')->find()->where(['uid' => $funding->uid])->first());
     }
 
     public function testDelete(): void
