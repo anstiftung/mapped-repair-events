@@ -67,6 +67,52 @@ class FundingsControllerVerwendungsnachweisTest extends AppTestCase
         $this->assertFlashMessage('Der Förderantrag wurde noch nicht eingereicht oder das Geld wurde noch nicht überwiesen.');
     }
 
+    public function testVerwendungsnachweisCannotChangeAdminFieldsAndForeignRecords(): void
+    {
+        $fundingUid = 10;
+        $fundingsTable = $this->getTableLocator()->get('Fundings');
+        $fundingBefore = $fundingsTable->get($fundingUid);
+
+        // receiptlist of another funding
+        $fundingreceiptlistsTable = $this->getTableLocator()->get('Fundingreceiptlists');
+        $foreignReceiptlist = $fundingreceiptlistsTable->createNewUnvalidatedEmptyEntity(999);
+        $foreignReceiptlist->description = 'Foreign description';
+        $fundingreceiptlistsTable->saveOrFail($foreignReceiptlist);
+
+        $this->loginAsOrga();
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlFundingsUsageproof($fundingUid), [
+            'referer' => '/',
+            'Fundings' => [
+                'owner' => 3,
+                'usageproof_status' => Funding::STATUS_VERIFIED_BY_ADMIN,
+                'usageproof_comment' => 'Changed comment',
+                'money_transfer_date' => '2020-01-01',
+                'fundingusageproof' => [
+                    'main_description' => 'Test Main Description',
+                    'difference_declaration' => '',
+                    'checkbox_a' => 0,
+                ],
+                'fundingreceiptlists' => [
+                    [
+                        'id' => $foreignReceiptlist->id,
+                        'funding_uid' => $fundingUid,
+                        'description' => 'Changed description',
+                    ],
+                ],
+            ],
+        ]);
+
+        $fundingAfter = $fundingsTable->get($fundingUid);
+        $this->assertEquals($fundingBefore->owner, $fundingAfter->owner);
+        $this->assertEquals($fundingBefore->usageproof_comment, $fundingAfter->usageproof_comment);
+        $this->assertNotEquals(Funding::STATUS_VERIFIED_BY_ADMIN, $fundingAfter->usageproof_status);
+        $this->assertEquals($fundingBefore->money_transfer_date, $fundingAfter->money_transfer_date);
+
+        $foreignReceiptlistAfter = $fundingreceiptlistsTable->get($foreignReceiptlist->id);
+        $this->assertEquals(999, $foreignReceiptlistAfter->funding_uid);
+        $this->assertEquals('Foreign description', $foreignReceiptlistAfter->description);
+    }
+
     public function testVerwendungsnachweisProcessOk(): void
     {
         $fundingUid = 10;

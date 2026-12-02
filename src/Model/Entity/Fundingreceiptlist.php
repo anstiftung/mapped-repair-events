@@ -6,6 +6,17 @@ use Cake\ORM\Entity;
 
 class Fundingreceiptlist extends Entity
 {
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => true,
+        'id' => false,
+        'funding_uid' => false,
+        'created' => false,
+        'modified' => false,
+    ];
+
 
     protected function _getIsValid(): bool
     {

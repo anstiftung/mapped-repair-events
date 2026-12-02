@@ -6,4 +6,14 @@ use Cake\ORM\Entity;
 
 class Fundingsupporter extends Entity
 {
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => true,
+        'id' => false,
+        'created' => false,
+        'modified' => false,
+    ];
+
 }

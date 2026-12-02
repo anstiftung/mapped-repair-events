@@ -16,6 +16,7 @@ use Cake\I18n\Date;
 use Cake\Event\EventInterface;
 use Cake\Controller\Controller;
 use App\Test\Mock\GeoServiceMock;
+use Cake\Datasource\EntityInterface;
 
 class WorkshopsControllerTest extends AppTestCase
 {
@@ -172,6 +173,23 @@ class WorkshopsControllerTest extends AppTestCase
         $this->assertResponseOk();
     }
 
+    public function testApplyToWorkshopAsAdminIsApprovedImmediately(): void
+    {
+        $this->loginAsAdmin();
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopApplicationUser(), [
+            'referer' => '/',
+            'users_workshops' => [
+                'workshop_uid' => 2,
+                'user_uid' => 3,
+            ],
+        ]);
+        $this->assertRedirect();
+        $relation = $this->getUserWorkshopRelation(3, 2);
+        $this->assertNotNull($relation->created);
+        $this->assertNotNull($relation->approved);
+        $this->assertMailCount(0);
+    }
+
     public function testApplyIsNotReachableAsAction(): void
     {
         $this->loginAsRepairhelper();
@@ -181,6 +199,108 @@ class WorkshopsControllerTest extends AppTestCase
             ],
         ]);
         $this->assertResponseCode(404);
+    }
+
+    private function addPendingUserToWorkshop(int $userUid, int $workshopUid): void
+    {
+        $usersWorkshopsTable = $this->getTableLocator()->get('UsersWorkshops');
+        $usersWorkshopsTable->saveOrFail($usersWorkshopsTable->newEntity([
+            'user_uid' => $userUid,
+            'workshop_uid' => $workshopUid,
+        ]));
+    }
+
+    private function getUserWorkshopRelation(int $userUid, int $workshopUid): ?EntityInterface
+    {
+        return $this->getTableLocator()->get('UsersWorkshops')->find()->where([
+            'user_uid' => $userUid,
+            'workshop_uid' => $workshopUid,
+        ])->first();
+    }
+
+    public function testUserApproveNotAllowedForNonOrgaTeamMember(): void
+    {
+        $this->addPendingUserToWorkshop(3, 2);
+        $this->loginAsRepairhelper();
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopApprove('user', 3, 2));
+        $this->assertNull($this->getUserWorkshopRelation(3, 2)->approved);
+    }
+
+    public function testUserApproveAllowedForOrgaTeamMember(): void
+    {
+        $this->addPendingUserToWorkshop(3, 2);
+        $this->loginAsOrga();
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopApprove('user', 3, 2));
+        $this->assertRedirect();
+        $this->assertNotNull($this->getUserWorkshopRelation(3, 2)->approved);
+    }
+
+    public function testUserRefuseNotAllowedForNonOrgaTeamMember(): void
+    {
+        $this->addPendingUserToWorkshop(3, 2);
+        $this->loginAsRepairhelper();
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopRefuse('user', 1, 2));
+        $this->assertNotNull($this->getUserWorkshopRelation(1, 2));
+    }
+
+    public function testUserRefuseAllowedForOrgaTeamMember(): void
+    {
+        $this->addPendingUserToWorkshop(3, 2);
+        $this->loginAsOrga();
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopRefuse('user', 3, 2));
+        $this->assertRedirect();
+        $this->assertNull($this->getUserWorkshopRelation(3, 2));
+    }
+
+    public function testUserResignOnlyForOwnUser(): void
+    {
+        $this->addPendingUserToWorkshop(3, 2);
+        $this->loginAsRepairhelper();
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopResign('user', 1, 2));
+        $this->assertNotNull($this->getUserWorkshopRelation(1, 2));
+
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlUserWorkshopResign('user', 3, 2));
+        $this->assertRedirect();
+        $this->assertNull($this->getUserWorkshopRelation(3, 2));
+    }
+
+    public function testUserDeleteIsNotReachableAsAction(): void
+    {
+        $this->loginAsRepairhelper();
+        $this->get('/workshops/userDelete/user/1/2');
+        $this->assertNotNull($this->getUserWorkshopRelation(1, 2));
+    }
+
+    public function testEditWorkshopAsOrgaCannotChangeProtectedFieldsAndAssociations(): void
+    {
+        $workshopsTable = $this->getTableLocator()->get('Workshops');
+        $otherWorkshopBefore = $workshopsTable->get(11);
+
+        $this->loginAsOrga();
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlWorkshopEdit(2), [
+            'referer' => '/',
+            'Workshops' => [
+                'uid' => 11,
+                'owner' => 3,
+                'name' => 'Changed Workshop',
+                'url' => 'changed-workshop',
+                'use_custom_coordinates' => true,
+                'lat' => 52.520008,
+                'lng' => 13.404954,
+                'users' => ['_ids' => [3]],
+                'categories' => [['id' => 87, 'name' => 'Changed']],
+            ],
+        ]);
+        $this->assertRedirect();
+
+        $otherWorkshopAfter = $workshopsTable->get(11);
+        $this->assertEquals($otherWorkshopBefore->name, $otherWorkshopAfter->name);
+
+        $workshop = $workshopsTable->get(2);
+        $this->assertEquals('Changed Workshop', $workshop->name);
+        $this->assertEquals(1, $workshop->owner);
+        $this->assertNull($this->getUserWorkshopRelation(3, 2));
+        $this->assertNotEquals('Changed', $this->getTableLocator()->get('Categories')->get(87)->name);
     }
 
     public function testAddWorkshopWithCustomCoordinates(): void
@@ -213,6 +333,11 @@ class WorkshopsControllerTest extends AppTestCase
         $this->assertEquals($workshop->name, $workshopForPost['name']);
         $this->assertEquals($workshop->url, $workshopForPost['url']);
         $this->assertEquals($workshop->province_id, $workshopForPost['province_id']);
+
+        // creator is added as approved team member
+        $relation = $this->getUserWorkshopRelation(1, $workshop->uid);
+        $this->assertNotNull($relation->created);
+        $this->assertNotNull($relation->approved);
 
         $this->assertMailCount(1);
         $this->assertMailSentTo(Configure::read('AppConfig.debugMailAddress'));

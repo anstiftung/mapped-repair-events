@@ -20,6 +20,7 @@ use Cake\Http\Response;
 use App\Model\Entity\User;
 use App\Services\PdfWriter\VerwendungsnachweisPdfWriterService;
 use Cake\Datasource\EntityInterface;
+use Cake\ORM\Association;
 
 class FundingsController extends AppController
 {
@@ -66,7 +67,8 @@ class FundingsController extends AppController
     private function patchFunding(Funding $funding, array $associations): Funding
     {
         $fundingsTable = $this->getTableLocator()->get('Fundings');
-        $patchedEntity = $fundingsTable->patchEntity($funding, $this->request->getData(), [
+        $data = $this->removeForeignHasManyRecords($funding, $this->request->getData());
+        $patchedEntity = $fundingsTable->patchEntity($funding, $data, [
             'associated' => $associations,
         ]);
         return $patchedEntity;
@@ -124,7 +126,7 @@ class FundingsController extends AppController
      * @param array<string, mixed> $errors
      * @param array<int|string, mixed> $associationsWithoutValidation
      */
-    private function getPatchedFundingForValidFields(array $errors, int $workshopUid, array $associationsWithoutValidation): Funding
+    private function getPatchedFundingForValidFields(array $errors, int $workshopUid, array $associationsWithoutValidation, Funding $patchedFundingWithErrors): Funding
     {
         $data = $this->request->getData();
         $verifiedFieldsWithErrors = [];
@@ -145,10 +147,73 @@ class FundingsController extends AppController
 
         $fundingsTable = $this->getTableLocator()->get('Fundings');
         $fundingForSaving = $fundingsTable->findOrCreateCustom($workshopUid);
+        $data = $this->removeForeignHasManyRecords($fundingForSaving, $data);
         $patchedEntity = $fundingsTable->patchEntity($fundingForSaving, $data, [
             'associated' => $associationsWithoutValidation,
         ]);
+
+        // upload status fields are not accessible from request data, they are set directly in patchFundingStatusIfNewUploadWasUploadedOrDeleted
+        foreach (['activity_proof_status', 'freistellungsbescheid_status'] as $statusField) {
+            if ($patchedFundingWithErrors->isDirty($statusField)) {
+                $patchedEntity->set($statusField, $patchedFundingWithErrors->get($statusField));
+            }
+        }
         return $patchedEntity;
+    }
+
+    /**
+     * CakePHP (Marshaller::mergeMany) loads hasMany records with an id from the database even if they belong to another funding
+     * and would attach them to this funding on save - so records of other fundings are removed from the data
+     * (unknown ids are created as new records as before, the id itself is not accessible)
+     * funding_uid is always set to the uid of this funding (new uploads are added to the request data with funding_uid)
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private function removeForeignHasManyRecords(Funding $funding, array $data): array
+    {
+        $fundingsTable = $this->getTableLocator()->get('Fundings');
+        foreach ($fundingsTable->associations() as $association) {
+            if ($association->type() !== Association::ONE_TO_MANY) {
+                continue;
+            }
+            $property = $association->getProperty();
+            $ownIds = [];
+            foreach ((array) ($funding->get($property) ?? []) as $record) {
+                if ($record instanceof EntityInterface) {
+                    $ownIds[] = (string) $record->get('id');
+                }
+            }
+            $isForeignRecord = function (mixed $record) use ($association, $ownIds): bool {
+                if (!is_array($record) || !isset($record['id']) || $record['id'] === '' || in_array((string) $record['id'], $ownIds, true)) {
+                    return false;
+                }
+                return $association->getTarget()->exists([
+                    $association->getTarget()->aliasField('id') => $record['id'],
+                ]);
+            };
+            // data can be sent with or without alias key "Fundings"
+            foreach ([null, $fundingsTable->getAlias()] as $alias) {
+                $records = $alias === null ? ($data[$property] ?? null) : ($data[$alias][$property] ?? null);
+                if (!is_array($records)) {
+                    continue;
+                }
+                foreach ($records as $index => $record) {
+                    if ($isForeignRecord($record)) {
+                        unset($records[$index]);
+                        continue;
+                    }
+                    if (is_array($record) && array_key_exists('funding_uid', $record)) {
+                        $records[$index]['funding_uid'] = $funding->uid;
+                    }
+                }
+                if ($alias === null) {
+                    $data[$property] = $records;
+                } else {
+                    $data[$alias][$property] = $records;
+                }
+            }
+        }
+        return $data;
     }
 
     /**

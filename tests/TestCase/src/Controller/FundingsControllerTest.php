@@ -100,7 +100,7 @@ class FundingsControllerTest extends AppTestCase
         $fundingsTable->save($fundingsTable->newEntity([
             'workshop_uid' => $workshopUid,
             'owner' => 3,
-        ]));
+        ], ['accessibleFields' => ['workshop_uid' => true, 'owner' => true]]));
 
         $this->loginAsOrga();
         $this->get(Configure::read('AppConfig.htmlHelper')->urlFundingsEdit($workshopUid));

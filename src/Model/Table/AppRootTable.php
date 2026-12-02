@@ -96,8 +96,9 @@ abstract class AppRootTable extends AppTable
 
     /**
      * @param array<string|int, mixed> $data
+     * @param array<string, mixed> $options
      */
-    public function getPatchedEntityForAdminEdit(EntityInterface $entity, array $data): EntityInterface
+    public function getPatchedEntityForAdminEdit(EntityInterface $entity, array $data, array $options = []): EntityInterface
     {
         /** @var array<string, mixed> $normalizedData */
         $normalizedData = [];
@@ -111,7 +112,7 @@ abstract class AppRootTable extends AppTable
         $patchedEntity = $this->patchEntity(
             $entity,
             $normalizedData,
-            ['validate' => $isAdmin ? 'admin' : true] // calls Table::validationAdmin
+            ['validate' => $isAdmin ? 'admin' : true] + $options // calls Table::validationAdmin
         );
         return $patchedEntity;
     }

@@ -147,7 +147,10 @@ class FundingreceiptlistsTable extends AppTable
             'amount' => null,
             'type' => 0,
         ];
-        return $this->newEntity($newReceiptlistData, ['validate' => false]);
+        return $this->newEntity($newReceiptlistData, [
+            'validate' => false,
+            'accessibleFields' => ['funding_uid' => true],
+        ]);
     }
 
 }

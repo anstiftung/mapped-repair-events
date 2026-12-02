@@ -19,6 +19,18 @@ class ApiController extends AppController
     {
         parent::beforeFilter($event);
         $this->Authentication->disableIdentityCheck();
+
+        // the api token is only checked by ApiTokenAuthMiddleware on the /api routes (and only if the api is enabled)
+        // the generic route /{controller}/{action} also leads here, so a missing token must be rejected here as well
+        if ($this->request->getAttribute('apiToken') === null) {
+            $event->setResult(
+                $this->response
+                    ->withStatus(401)
+                    ->withType('application/json')
+                    ->withStringBody((string) json_encode(['error' => 'API token is required.']))
+            );
+            $event->stopPropagation();
+        }
     }
 
     public function initialize(): void

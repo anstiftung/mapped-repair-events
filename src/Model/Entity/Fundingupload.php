@@ -6,6 +6,16 @@ use Cake\ORM\Entity;
 
 class Fundingupload extends Entity
 {
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => true,
+        'id' => false,
+        'created' => false,
+        'modified' => false,
+    ];
+
 
     const UPLOAD_PATH = ROOT . DS . 'files_private' . DS . 'fundings' . DS;
 

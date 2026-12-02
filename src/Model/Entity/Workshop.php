@@ -7,6 +7,20 @@ use Cake\ORM\Entity;
 
 class Workshop extends Entity
 {
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => true,
+        'uid' => false,
+        'owner' => false,
+        'created' => false,
+        'updated' => false,
+        'updated_by' => false,
+        'currently_updated_by' => false,
+        'currently_updated_start' => false,
+    ];
+
 
     const STATISTICS_DISABLED = 0;
     const STATISTICS_ENABLED = 1;
