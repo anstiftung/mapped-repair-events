@@ -2,7 +2,8 @@
 ini_set('upload_max_filesize', '100M');
 ini_set('post_max_size', '100M');
 @session_start();
-if (empty($_SESSION['Auth'])) {
+// ELFINDER is only set in templates/element/editorEdit.php, which is only rendered on edit pages the user is allowed to access
+if (empty($_SESSION['Auth']) || empty($_SESSION['ELFINDER']['uploadPath']) || empty($_SESSION['ELFINDER']['uploadUrl'])) {
     exit(0);
 }
 
@@ -23,7 +24,6 @@ require './autoload.php';
 // ===============================================
 
 // Enable FTP connector netmount
-elFinder::$netDrivers['ftp'] = 'FTP';
 // ===============================================
 
 // // Required for Dropbox network mount
@@ -136,13 +136,12 @@ $allowed = array(
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 );
-$uploadPath = $_SERVER['DOCUMENT_ROOT'] . '/files/kcfinder';
-if (isset($_SESSION['ELFINDER']['uploadPath'])) {
-    $uploadPath = $_SESSION['ELFINDER']['uploadPath'];
-}
-$uploadUrl = '/files/kcfinder/';
-if (isset($_SESSION['ELFINDER']['uploadUrl'])) {
-    $uploadUrl = $_SESSION['ELFINDER']['uploadUrl'];
+// always the folder of the edited object (e.g. files/kcfinder/workshops/123), never the whole kcfinder folder
+$basePath = rtrim(str_replace('//', '/', $_SERVER['DOCUMENT_ROOT'] . '/files/kcfinder'), '/');
+$uploadPath = rtrim((string) $_SESSION['ELFINDER']['uploadPath'], '/');
+$uploadUrl = (string) $_SESSION['ELFINDER']['uploadUrl'];
+if (!preg_match('#^/[a-z]+/[0-9]+$#', substr($uploadPath, strlen($basePath))) || !str_starts_with($uploadPath, $basePath . '/')) {
+    exit(0);
 }
 mkdir($uploadPath, 0777, true);
 
@@ -171,7 +170,11 @@ $opts = array(
             'uploadDeny'    => array('all'),                // All Mimetypes not allowed to upload
             'uploadAllow'   => $allowed,// Mimetype `image` and `text/plain` allowed to upload
             'uploadOrder'   => array('deny', 'allow'),      // allowed Mimetype `image` and `text/plain` only
-            'accessControl' => 'access'                     // disable and hide dot starting files (OPTIONAL)
+            'accessControl' => 'access',                    // disable and hide dot starting files (OPTIONAL)
+            // file names (upload, rename, mkfile...) only with harmless extensions - never .php, .phtml, .htaccess...
+            'acceptedName'  => '/^[^\.\/][^\/]*\.(jpe?g|png|gif|webp|pdf|txt|docx?|xls[xm]?|pptx?|odt|ods|odp|zip)$/i',
+            'acceptedDirname' => '/^[^\.\/][^\/]*$/',
+            'disabled'      => array('archive', 'extract', 'netmount', 'edit', 'put', 'chmod'),
         )
     )
 );
