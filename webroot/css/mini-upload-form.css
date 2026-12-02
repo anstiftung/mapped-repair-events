@@ -23,9 +23,8 @@
     background: rgba(0,100,0,0.3);
     padding: 10px 15px;
     margin-bottom: 10px;
-    border: 1px solid #006400;
-    border-radius: 3px;
-    border-image: url('../img/mini-upload-form/border-image.png') 25 repeat;
+    border: 2px dashed rgba(0,100,0,0.45);
+    border-radius: 6px;
     text-align: center;
     font-size:16px;
     font-weight:bold;
@@ -37,15 +36,16 @@
     padding:12px 26px;
     color:#fff;
     font-size:14px;
-    border-radius:2px;
+    border-radius:4px;
     cursor:pointer;
     display:inline-block;
     margin-top:0;
     line-height:1;
+    transition: opacity 0.15s;
 }
 
-.drop a.upload-button :hover{
-    opacity: 0.8;
+.drop a.upload-button:hover{
+    opacity: 0.85;
     color: #fff;
 }
 
@@ -129,11 +129,49 @@
 .featherlight .featherlight-content {
 	overflow-x: hidden;
 }
+.featherlight .featherlight-content:has(.mini-upload-form.single) {
+    overflow: visible;
+}
+.featherlight .featherlight-content:has(.mini-upload-form.single) .featherlight-close-icon {
+    top: -14px;
+    right: -14px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    box-sizing: border-box;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--theme-color-a);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+}
+.featherlight .featherlight-content:has(.mini-upload-form.single) .featherlight-close-icon a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    color: #fff;
+    text-decoration: none;
+}
+.featherlight .featherlight-content:has(.mini-upload-form.single) .featherlight-close-icon a:hover {
+    text-decoration: none;
+    color: #fff;
+}
+.featherlight .featherlight-content:has(.mini-upload-form.single) .featherlight-close-icon i {
+    font-size: 15px;
+    width: auto;
+    line-height: 1;
+}
+.featherlight .featherlight-content:has(.mini-upload-form.single) .featherlight-close-icon i::before {
+    content: "\f00d";
+}
 form.mini-upload-form {
     display: none ! important;
 }
 .featherlight-content .mini-upload-form {
     display: block ! important;
+    position: relative;
     padding-bottom: 10px;
     width: 300px;
 }
@@ -161,6 +199,7 @@ form.mini-upload-form {
     margin-bottom: 3px;
     height: 231px;
     border: 1px solid #ccc;
+    border-radius: 4px;
     padding: 3px;
     position: relative;
 }
@@ -201,47 +240,57 @@ form.mini-upload-form {
 
 .featherlight-content .mini-upload-form .modify-icon {
     position: absolute;
-    top: 35px;
-    line-height: 0;
-}
-
-.featherlight-content .mini-upload-form .modify-icon i.fa-border {
-    box-sizing: border-box;
-    display: inline-flex;
+    z-index: 2;
+    top: 20px;
+    width: 32px;
+    height: 32px;
+    display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border-radius: 5px;
+    box-sizing: border-box;
+    background: rgba(255,255,255,0.92);
+    border: 1px solid rgba(0,0,0,0.12);
+    border-radius: 4px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    color: var(--default-font-color);
     font-size: 15px;
+    line-height: 1;
+    transition: background-color 0.15s, color 0.15s;
 }
-
-.featherlight-content .mini-upload-form .modify-icon:hover i.fa-border {
-    opacity: .7;
+.featherlight-content .mini-upload-form .modify-icon:hover {
+    background: #fff;
+    color: #006400;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+}
+.featherlight-content .mini-upload-form .modify-icon.img-delete {
+    color: #c0392b;
+}
+.featherlight-content .mini-upload-form .modify-icon.img-delete:hover {
+    background: #c0392b;
+    color: #fff;
 }
 
 .featherlight-content .mini-upload-form .img-rotate-acw {
-    left: 40px;
+    left: 25px;
 }
 .featherlight-content .mini-upload-form .img-rotate-cw {
-    left: 73px;
+    left: 63px;
 }
 .featherlight-content .mini-upload-form .img-delete {
-    right: 40px;
+    right: 25px;
 }
 
 .featherlight-content .mini-upload-form.multiple .modify-icon {
-	top: 2px;
+	top: 9px;
 }
 .featherlight-content .mini-upload-form.multiple .img-rotate-acw {
-    left: 2px;
+    left: 9px;
 }
 .featherlight-content .mini-upload-form.multiple .img-rotate-cw {
-    left: 34px;
+    left: 47px;
 }
 .featherlight-content .mini-upload-form.multiple .img-delete {
-    right: 2px;
+    right: 9px;
 }
 .featherlight-content img.ajax-loader {
     margin-left: 27px;
@@ -256,7 +305,8 @@ form.mini-upload-form {
     cursor: not-allowed;
 }
 .featherlight-content .form-buttons button {
-    padding: 10px;
+    padding: 10px 16px;
+    border-radius: 4px;
 }
 .featherlight-content .form-buttons button.save {
     background-color: var(--theme-color-a) ! important;
