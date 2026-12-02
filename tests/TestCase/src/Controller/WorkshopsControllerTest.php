@@ -252,6 +252,38 @@ class WorkshopsControllerTest extends AppTestCase
         $this->assertNotNull($this->getUserWorkshopRelation(1, 2));
     }
 
+    public function testEditWorkshopAsOrgaCannotChangeProtectedFieldsAndAssociations(): void
+    {
+        $workshopsTable = $this->getTableLocator()->get('Workshops');
+        $otherWorkshopBefore = $workshopsTable->get(11);
+
+        $this->loginAsOrga();
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlWorkshopEdit(2), [
+            'referer' => '/',
+            'Workshops' => [
+                'uid' => 11,
+                'owner' => 3,
+                'name' => 'Changed Workshop',
+                'url' => 'changed-workshop',
+                'use_custom_coordinates' => true,
+                'lat' => 52.520008,
+                'lng' => 13.404954,
+                'users' => ['_ids' => [3]],
+                'categories' => [['id' => 87, 'name' => 'Changed']],
+            ],
+        ]);
+        $this->assertRedirect();
+
+        $otherWorkshopAfter = $workshopsTable->get(11);
+        $this->assertEquals($otherWorkshopBefore->name, $otherWorkshopAfter->name);
+
+        $workshop = $workshopsTable->get(2);
+        $this->assertEquals('Changed Workshop', $workshop->name);
+        $this->assertEquals(1, $workshop->owner);
+        $this->assertNull($this->getUserWorkshopRelation(3, 2));
+        $this->assertNotEquals('Changed', $this->getTableLocator()->get('Categories')->get(87)->name);
+    }
+
     public function testAddWorkshopWithCustomCoordinates(): void
     {
 

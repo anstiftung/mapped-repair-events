@@ -473,7 +473,7 @@ class InternController extends AdminAppController
             if ($object->currently_updated_by == $this->isLoggedIn() ? $this->loggedUser->uid : 0) {
                 $entity = $table->patchEntity($object, [
                     'currently_updated_by' => 0
-                ]);
+                ], ['accessibleFields' => ['currently_updated_by' => true]]);
                 $table->save($entity);
             }
         }

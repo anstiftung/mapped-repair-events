@@ -236,7 +236,7 @@ class AppController extends Controller
         $entity = $modelInstance->patchEntity($entity, [
             'currently_updated_by' => 0,
             'currently_updated_start' => new DateTime()
-        ]);
+        ], ['accessibleFields' => ['currently_updated_by' => true, 'currently_updated_start' => true]]);
         return $entity;
     }
 
@@ -315,7 +315,7 @@ class AppController extends Controller
             'currently_updated_by' => $this->isLoggedIn() ? $this->loggedUser->uid : 0,
             'currently_updated_start' => new DateTime()
         ];
-        $entity = $modelInstance->patchEntity($data, $saveData);
+        $entity = $modelInstance->patchEntity($data, $saveData, ['accessibleFields' => ['currently_updated_by' => true, 'currently_updated_start' => true]]);
         $modelInstance->save($entity);
 
         return false;

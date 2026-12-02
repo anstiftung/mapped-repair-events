@@ -224,7 +224,9 @@ class FundingsController extends AdminAppController
 
         if (!empty($this->request->getData())) {
 
-            $patchedEntity = $fundingsTable->patchEntity($funding, $this->request->getData());
+            $patchedEntity = $fundingsTable->patchEntity($funding, $this->request->getData(), [
+                'accessibleFields' => Funding::ADMIN_EDITABLE_FIELDS,
+            ]);
             if (!$patchedEntity instanceof Funding) {
                 throw new NotFoundException('Förderantrag konnte nicht verarbeitet werden.');
             }
@@ -320,7 +322,9 @@ class FundingsController extends AdminAppController
         if (!empty($this->request->getData())) {
             $associtions =  ['associated' => ['FundinguploadsActivityProofs', 'FundinguploadsFreistellungsbescheids']];
 
-            $patchedEntity = $fundingsTable->patchEntity($funding, $this->request->getData(), $associtions);
+            $patchedEntity = $fundingsTable->patchEntity($funding, $this->request->getData(), $associtions + [
+                'accessibleFields' => Funding::ADMIN_EDITABLE_FIELDS,
+            ]);
             if (!$patchedEntity instanceof Funding) {
                 throw new NotFoundException('Förderantrag konnte nicht verarbeitet werden.');
             }

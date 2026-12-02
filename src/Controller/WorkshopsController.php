@@ -133,7 +133,14 @@ class WorkshopsController extends AppController
             }
             $this->request = $this->request->withData('Workshops.province_id', $geoData['provinceId'] ?? 0);
 
-            $patchedEntity = $this->Workshop->getPatchedEntityForAdminEdit($workshop, $this->request->getData());
+            // only associations of the form - never users, events, fundings...
+            $associated = ['Categories' => ['onlyIds' => true]];
+            if ($this->isAdmin()) {
+                $associated[] = 'Metatags';
+            }
+            $patchedEntity = $this->Workshop->getPatchedEntityForAdminEdit($workshop, $this->request->getData(), [
+                'associated' => $associated,
+            ]);
 
             $errors = $patchedEntity->getErrors();
 

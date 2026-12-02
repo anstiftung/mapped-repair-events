@@ -6,6 +6,17 @@ use Cake\ORM\Entity;
 
 class Fundingbudgetplan extends Entity
 {
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => true,
+        'id' => false,
+        'funding_uid' => false,
+        'created' => false,
+        'modified' => false,
+    ];
+
 
     const TYPE_A = 1;
     const TYPE_B = 2;

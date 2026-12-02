@@ -13,6 +13,46 @@ use Cake\View\Helper\FormHelper;
 
 class Funding extends Entity
 {
+    /**
+     * fields of the admin forms, only accessible in admin controllers
+     */
+    const ADMIN_EDITABLE_FIELDS = [
+        'activity_proof_status' => true,
+        'activity_proof_comment' => true,
+        'freistellungsbescheid_status' => true,
+        'freistellungsbescheid_comment' => true,
+        'zuwendungsbestaetigung_status' => true,
+        'zuwendungsbestaetigung_comment' => true,
+        'usageproof_status' => true,
+        'usageproof_comment' => true,
+    ];
+
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => true,
+        'uid' => false,
+        'owner' => false,
+        'workshop_uid' => false,
+        'fundingsupporter_id' => false,
+        'fundingdata_id' => false,
+        'fundingusageproof_id' => false,
+        'activity_proof_status' => false,
+        'activity_proof_comment' => false,
+        'freistellungsbescheid_status' => false,
+        'freistellungsbescheid_comment' => false,
+        'zuwendungsbestaetigung_status' => false,
+        'zuwendungsbestaetigung_comment' => false,
+        'usageproof_status' => false,
+        'usageproof_comment' => false,
+        'submit_date' => false,
+        'money_transfer_date' => false,
+        'usageproof_submit_date' => false,
+        'created' => false,
+        'modified' => false,
+    ];
+
 
     use FundingAdminFilterTrait;
     use FundingFieldsTrait;

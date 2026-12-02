@@ -308,6 +308,13 @@ class FundingsTable extends AppRootTable
                 'owner' => Router::getRequest()?->getAttribute('identity')?->uid,
                 'fundingdata_id' => $fundingdataEntity->id,
                 'fundingsupporter_id' => $fundingsupporterEntity->id,
+            ], [
+                'accessibleFields' => [
+                    'workshop_uid' => true,
+                    'owner' => true,
+                    'fundingdata_id' => true,
+                    'fundingsupporter_id' => true,
+                ],
             ]);
             $funding = $this->save($newEntity, ['associated' => $associations]);
             if (!$funding instanceof Funding) {

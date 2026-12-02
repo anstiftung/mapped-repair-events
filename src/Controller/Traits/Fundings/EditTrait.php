@@ -94,7 +94,7 @@ trait EditTrait {
             $this->handleDeleteFundinguploads($funding, $associations, $patchedEntity, $newFundinguploads, Fundingupload::TYPE_MAP_STEP_1);
 
             if (!empty($errors)) {
-                $patchedEntity = $this->getPatchedFundingForValidFields($errors, $workshopUid, $associationsWithoutValidation);
+                $patchedEntity = $this->getPatchedFundingForValidFields($errors, $workshopUid, $associationsWithoutValidation, $patchedEntity);
                 $funding->verified_fields = $patchedEntity->verified_fields;
             }
 
