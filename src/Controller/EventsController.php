@@ -387,7 +387,7 @@ class EventsController extends AppController
                 'status' => APP_ON,
                 'workshop_uid' => $preselectedWorkshopUid,
             ],
-            ['validate' => false]
+            ['validate' => false, 'accessibleFields' => ['workshop_uid' => true]]
         );
 
         $this->set('metaTags', ['title' => 'Termin erstellen']);

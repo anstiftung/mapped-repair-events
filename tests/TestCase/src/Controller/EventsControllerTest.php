@@ -1050,6 +1050,63 @@ class EventsControllerTest extends AppTestCase
 
     }
 
+    public function testAddEventCannotChangeProtectedFieldsAndAssociations(): void
+    {
+        $workshopsTable = $this->getTableLocator()->get('Workshops');
+        $eventsTable = $this->getTableLocator()->get('Events');
+        $otherWorkshopBefore = $workshopsTable->get(11);
+        $existingEventBefore = $eventsTable->get(12);
+
+        $this->loadNewEventData();
+        $this->loginAsOrga();
+        $this->newEventData['datumstart'] = '01.02.2020';
+        $this->newEventData['uhrzeitstart'] = '10:00:00';
+        $this->newEventData['uhrzeitend'] = '20:00:00';
+        $this->newEventData['ort'] = 'Berlin';
+        $this->newEventData['strasse'] = 'Demo Street 1';
+        $this->newEventData['zip'] = '10999';
+        $this->newEventData['lat'] = '48,1291558';
+        $this->newEventData['lng'] = '11,3626812';
+        $this->newEventData['uid'] = 12;
+        $this->newEventData['owner'] = 3;
+        $this->newEventData['workshop_uid'] = 11;
+        $this->newEventData['workshop'] = [
+            'uid' => 11,
+            'name' => 'Changed Workshop',
+            'status' => APP_OFF,
+        ];
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlEventNew(2), [
+            'referer' => '/',
+            $this->newEventData,
+        ]);
+
+        $otherWorkshopAfter = $workshopsTable->get(11);
+        $this->assertEquals($otherWorkshopBefore->name, $otherWorkshopAfter->name);
+        $this->assertEquals($otherWorkshopBefore->status, $otherWorkshopAfter->status);
+
+        $existingEventAfter = $eventsTable->get(12);
+        $this->assertEquals($existingEventBefore->datumstart, $existingEventAfter->datumstart);
+
+        $newEvent = $eventsTable->find()->orderByDesc('Events.uid')->firstOrFail();
+        $this->assertNotEquals(12, $newEvent->uid);
+        $this->assertEquals(2, $newEvent->workshop_uid);
+        $this->assertEquals(1, $newEvent->owner);
+    }
+
+    public function testEventCategoriesCanOnlyBeSavedAsIds(): void
+    {
+        $eventsTable = $this->getTableLocator()->get('Events');
+        $event = $eventsTable->newEntity([
+            'categories' => [['id' => 87, 'name' => 'Changed']],
+            'info_sheets' => [['uid' => 1]],
+        ], ['validate' => false]);
+        $this->assertFalse($event->has('categories'));
+        $this->assertFalse($event->has('info_sheets'));
+
+        $event = $eventsTable->newEntity(['categories' => ['_ids' => [87]]], ['validate' => false]);
+        $this->assertEquals(87, $event->categories[0]->id);
+    }
+
     public function testAddEventsOk(): void
     {
         $this->loadNewEventData();

@@ -77,6 +77,21 @@ class EventsTable extends AppRootTable
         if (isset($data['strasse'])) {
             $data['strasse'] = trim($data['strasse']);
         }
+
+        // only categories (as id list) can be saved together with an event - never workshops, info sheets...
+        foreach ($this->associations() as $association) {
+            $property = $association->getProperty();
+            if ($property !== 'categories') {
+                unset($data[$property]);
+            }
+        }
+        if (isset($data['categories'])) {
+            if (is_array($data['categories']) && array_key_exists('_ids', $data['categories'])) {
+                $data['categories'] = ['_ids' => $data['categories']['_ids']];
+            } else {
+                unset($data['categories']);
+            }
+        }
     }
 
     public function validationDefault(Validator $validator): Validator

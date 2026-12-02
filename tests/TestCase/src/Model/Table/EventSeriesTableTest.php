@@ -54,7 +54,7 @@ class EventSeriesTableTest extends AppTestCase
         /** @var EventsTable $events */
         $events = $this->getTableLocator()->get('Events');
         $table = $this->getTableLocator()->get('EventSeries');
-        $original = $events->newEntity(['workshop_uid' => 2], ['validate' => false]);
+        $original = $events->newEntity(['workshop_uid' => 2], ['validate' => false, 'accessibleFields' => ['workshop_uid' => true]]);
         $series = $table->prepare($original, $this->data(), $this->settings());
         self::assertNull($series->uid);
         foreach ($series->events as $event) {

@@ -8,6 +8,22 @@ use JsonSerializable;
 
 class Event extends Entity
 {
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => true,
+        'uid' => false,
+        'owner' => false,
+        'workshop_uid' => false,
+        'series_uid' => false,
+        'created' => false,
+        'updated' => false,
+        'updated_by' => false,
+        'currently_updated_by' => false,
+        'currently_updated_start' => false,
+    ];
+
 
     public const array ADDRESS_FIELDS = ['strasse', 'zip', 'ort', 'land', 'use_custom_coordinates'];
 
