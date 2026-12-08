@@ -34,12 +34,10 @@ class EventsPolicy implements RequestPolicyInterface
                 return false;
             }
 
-            $workshopUid = (int) $request->getParam('pass')[0];
+            $workshopUid = (int) ($request->getParam('pass')[0] ?? 0);
             $workshopsTable = TableRegistry::getTableLocator()->get('Workshops');
             $workshop = $workshopsTable->getWorkshopForIsUserInOrgaTeamCheck($workshopUid);
-            if ($workshopsTable->isUserInOrgaTeam($identity, $workshop)) {
-                return true;
-            }
+            return $workshop !== null && $workshopsTable->isUserInOrgaTeam($identity, $workshop);
 
         }
 
@@ -54,7 +52,7 @@ class EventsPolicy implements RequestPolicyInterface
                 return false;
             }
 
-            $eventUid = (int) $request->getParam('pass')[0];
+            $eventUid = (int) ($request->getParam('pass')[0] ?? 0);
 
             $eventsTable = TableRegistry::getTableLocator()->get('Events');
             $event = $eventsTable->find('all',
@@ -63,6 +61,9 @@ class EventsPolicy implements RequestPolicyInterface
                     'Events.status > ' . APP_DELETED,
                 ]
             )->first();
+            if ($event === null) {
+                return false;
+            }
             $workshopUid = $event->workshop_uid;
 
             if ($request->getParam('action') == 'edit' && $event->datumstart->isPast()) {
@@ -76,11 +77,7 @@ class EventsPolicy implements RequestPolicyInterface
             // all approved orgas are allowed to edit their events
             $workshopsTable = TableRegistry::getTableLocator()->get('Workshops');
             $workshop = $workshopsTable->getWorkshopForIsUserInOrgaTeamCheck($workshopUid);
-            if ($workshopsTable->isUserInOrgaTeam($identity, $workshop)) {
-                return true;
-            }
-
-            return false;
+            return $workshop !== null && $workshopsTable->isUserInOrgaTeam($identity, $workshop);
         }
         
         return true;
