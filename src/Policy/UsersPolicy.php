@@ -15,7 +15,7 @@ class UsersPolicy implements RequestPolicyInterface
     {
         return match ($request->getParam('action')) {
             'passwortAendern', 'profil', 'welcome' => $identity !== null,
-            'add' => $identity->isAdmin(),
+            'add' => $identity !== null && $identity->isAdmin(),
             default => true,
         };
     }

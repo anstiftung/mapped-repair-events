@@ -62,7 +62,7 @@ class AdminPolicy implements RequestPolicyInterface
                 'ajaxDeleteObject',
                 'ajaxDeleteFunding',
                 ])) {
-                return $identity->isAdmin();
+                return $identity !== null && $identity->isAdmin();
             }
 
         }
