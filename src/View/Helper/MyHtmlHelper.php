@@ -526,13 +526,13 @@ class MyHtmlHelper extends HtmlHelper {
     {
         return '/events.ics';
     }
-    function urlEventDelete(int $uid): string
+    function urlEventDelete(int $uid, string $refererParams = ''): string
     {
-        return '/termine/delete/' . $uid;
+        return $this->addRefererParamsToUrl('/termine/delete/' . $uid, $refererParams);
     }
-    function urlEventEdit(int $uid): string
+    function urlEventEdit(int $uid, string $refererParams = ''): string
     {
-        return '/termine/edit/' . $uid;
+        return $this->addRefererParamsToUrl('/termine/edit/' . $uid, $refererParams);
     }
     function urlEventDuplicate(int $uid, string $refererParams = ''): string
     {

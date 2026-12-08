@@ -8,12 +8,12 @@ echo $this->element('jqueryTabsWithoutAjax', [
 
 $this->element('addScript', ['script' =>
     JS_NAMESPACE.".Helper.bindToggleLinks(false, false);".
-    JS_NAMESPACE.".Helper.bindToggleLinksForSubtables();".
-    JS_NAMESPACE.".Helper.bindDeleteEventButton();"
+    JS_NAMESPACE.".Helper.bindToggleLinksForSubtables();"
 ]);
 
 $workshopUidToOpen = $this->Html->getKeyFromRefererParams('workshop-uid', $this->request->getQuery('refererParams', ''));
-if ($workshops->count() == 1) {
+// without workshop-uid in refererParams the first workshop is opened
+if ($workshopUidToOpen === 0 && $workshops->count() > 0) {
     $workshopUidToOpen = $workshops->items()->first()->uid;
 }
 if ($workshopUidToOpen > 0) {
@@ -158,6 +158,13 @@ if (Configure::read('AppConfig.statisticsEnabled')) {
                                 <td><?php
                                    echo $event->datumstart->i18nFormat(Configure::read('DateFormat.de.DateLong2WithWeekday')) . ', ';
                                    echo $event->uhrzeitstart->i18nFormat(Configure::read('DateFormat.de.TimeShort')) . ' - ' . $event->uhrzeitend->i18nFormat(Configure::read('DateFormat.de.TimeShort')) . ' Uhr';
+                                   if (!empty($event->series_uid)) {
+                                       $seriesHint = 'Dieser Termin ist Teil einer Terminserie';
+                                       if (isset($seriesDescriptions[$event->series_uid])) {
+                                           $seriesHint .= ': ' . $seriesDescriptions[$event->series_uid];
+                                       }
+                                       echo ' <i class="fa fa-repeat event-series-indicator" title="' . h($seriesHint) . '" aria-label="' . h($seriesHint) . '"></i>';
+                                   }
                                  ?></td>
                                 <td><?php echo $event->ort . ', ' . $event->strasse; ?></td>
                                 <td><?php
@@ -175,12 +182,14 @@ if (Configure::read('AppConfig.statisticsEnabled')) {
                                         echo '<td class="icon">';
                                         echo $this->Html->link(
                                                '<i class="far fa-trash-alt fa-border"></i>',
-                                               'javascript:void(0)',
+                                               'javascript:void(0);',
                                                   [
                                                       'title' => 'Termin löschen',
+                                                      'data-url' => $this->Html->urlEventDelete($event->uid, 'workshop-uid=' . $event->workshop_uid),
                                                       'escape' => false,
                                                       'class' => 'delete-event',
                                                       'data-event-uid' => $event->uid,
+                                                      'data-event-series' => !empty($event->series_uid) ? '1' : '0',
                                                   ]
                                             );
                                         echo '</td>';
@@ -197,11 +206,13 @@ if (Configure::read('AppConfig.statisticsEnabled')) {
                                     <?php
                                         echo '<td class="icon">';
                                         if (!$event->datumstart->isPast()) {
+                                            $editUrl = $this->Html->urlEventEdit($event->uid, 'workshop-uid=' . $event->workshop_uid);
                                             echo $this->Html->link(
-                                                   '<i class="far fa-edit fa-border"></i>',
-                                                   $this->Html->urlEventEdit($event->uid, 'workshop-uid=' . $event->workshop_uid),
-                                                      ['title' => 'Termin bearbeiten', 'escape' => false]
-                                                );
+                                                '<i class="far fa-edit fa-border"></i>',
+                                                $event->series_uid ? 'javascript:void(0);' : $editUrl,
+                                                ['title' => 'Termin bearbeiten', 'escape' => false]
+                                                + ($event->series_uid ? ['data-edit-event-series' => '1', 'data-url' => $editUrl] : [])
+                                            );
                                         }
                                         echo '</td>';
                                     ?>

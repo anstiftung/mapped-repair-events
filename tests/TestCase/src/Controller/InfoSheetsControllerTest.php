@@ -185,10 +185,20 @@ class InfoSheetsControllerTest extends AppTestCase
         $this->assertNotEquals(87, $infoSheet->category_id);
     }
 
+    public function testDeleteInfoSheetViaGetIsNotAllowed(): void
+    {
+        $this->executeLogFileAssertions = false;
+        $this->loginAsOrga();
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlInfoSheetDelete(7));
+        $this->assertResponseCode(405);
+        $infoSheet = $this->getTableLocator()->get('InfoSheets')->get(7);
+        $this->assertNotEquals(APP_DELETED, $infoSheet->status);
+    }
+
     public function testDeleteInfoSheetAsOrga(): void
     {
         $this->loginAsOrga();
-        $this->get(Configure::read('AppConfig.htmlHelper')->urlInfoSheetDelete(7));
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlInfoSheetDelete(7));
         $this->assertFlashMessage('Der Laufzettel wurde erfolgreich gelöscht.');
 
         $infoSheetsTable = $this->getTableLocator()->get('InfoSheets');

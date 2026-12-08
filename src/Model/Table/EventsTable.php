@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
+use App\Model\Traits\ImageUploadTrait;
 use Cake\Core\Configure;
 use Cake\Validation\Validator;
 use App\Model\Traits\SearchExceptionsTrait;
@@ -20,6 +21,8 @@ use Cake\Log\Log;
  */
 class EventsTable extends AppRootTable
 {
+
+    use ImageUploadTrait;
 
     use SearchExceptionsTrait;
 
@@ -74,6 +77,21 @@ class EventsTable extends AppRootTable
         if (isset($data['strasse'])) {
             $data['strasse'] = trim($data['strasse']);
         }
+
+        // only categories (as id list) can be saved together with an event - never workshops, info sheets...
+        foreach ($this->associations() as $association) {
+            $property = $association->getProperty();
+            if ($property !== 'categories') {
+                unset($data[$property]);
+            }
+        }
+        if (isset($data['categories'])) {
+            if (is_array($data['categories']) && array_key_exists('_ids', $data['categories'])) {
+                $data['categories'] = ['_ids' => $data['categories']['_ids']];
+            } else {
+                unset($data['categories']);
+            }
+        }
     }
 
     public function validationDefault(Validator $validator): Validator
@@ -108,6 +126,9 @@ class EventsTable extends AppRootTable
         $validator->add('datumstart', 'duplicateEventNotYetSaved', [
             'rule' => function($value, $context): bool {
 
+                if (($context['data']['status'] ?? null) == APP_DELETED) {
+                    return true;
+                }
                 $events = [];
                 $request = Router::getRequest() ?? null;
                 if ($request === null) {
@@ -118,6 +139,10 @@ class EventsTable extends AppRootTable
                     return true; // Let other validators handle empty fields
                 }
 
+                $baseData = $request->getData('0', []);
+                if (!is_array($baseData)) {
+                    $baseData = [];
+                }
                 foreach($request->getData() as $data) {
                     if (!is_array($data)) {
                        continue; // skip referer
@@ -126,7 +151,7 @@ class EventsTable extends AppRootTable
                         continue; // skip metadata (fields / unlocked / debug)
                     }
 
-                    $events[] = $data;
+                    $events[] = array_replace($baseData, $data);
                 }
 
                 $keys = array_map(function($event) {
@@ -134,7 +159,7 @@ class EventsTable extends AppRootTable
                     $ort = isset($event['ort']) ? trim($event['ort']) : '';
                     $zip = isset($event['zip']) ? trim($event['zip']) : '';
                     $strasse = isset($event['strasse']) ? trim($event['strasse']) : '';
-                    return $event['datumstart'] . '|' . $event['uhrzeitstart'] . '|' . $event['uhrzeitend'] . '|' . $ort . '|' . $zip . '|' . $strasse;
+                    return $event['datumstart'] . '|' . ($event['uhrzeitstart'] ?? '') . '|' . ($event['uhrzeitend'] ?? '') . '|' . $ort . '|' . $zip . '|' . $strasse;
                 }, $events);
 
                 // Trim values to match beforeMarshal trimming
@@ -155,6 +180,9 @@ class EventsTable extends AppRootTable
 
         $validator->add('datumstart', 'duplicateEventAlreadySaved', [
             'rule' => function($value, $context): bool {
+                if (($context['data']['status'] ?? null) == APP_DELETED) {
+                    return true;
+                }
                 // Skip validation if required fields are missing
                 if (empty($context['data']['workshop_uid']) ||
                     empty($context['data']['datumstart']) ||
@@ -178,7 +206,6 @@ class EventsTable extends AppRootTable
                 if (!empty($context['data']['uid'])) {
                     $conditions[$this->aliasField('uid !=')] = $context['data']['uid'];
                 }
-
                 $duplicateCount = $this->find('all', conditions: $conditions)->count();
 
                 return $duplicateCount === 0;
@@ -317,6 +344,20 @@ class EventsTable extends AppRootTable
         });
     }
 
-}
+    /**
+     * the given event and all later events of its series
+     * @return \Cake\ORM\Query\SelectQuery<\App\Model\Entity\Event>
+     */
+    public function findFutureSeriesEvents(\App\Model\Entity\Event $event): SelectQuery
+    {
+        /** @var \Cake\ORM\Query\SelectQuery<\App\Model\Entity\Event> $query */
+        $query = $this->find()->where([
+            $this->aliasField('series_uid') => $event->series_uid,
+            $this->aliasField('workshop_uid') => $event->workshop_uid,
+            $this->aliasField('status >') => APP_DELETED,
+            $this->aliasField('datumstart >=') => $event->datumstart,
+        ]);
+        return $query;
+    }
 
-?>
+}

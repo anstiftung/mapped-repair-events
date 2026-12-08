@@ -7,12 +7,19 @@ use App\Model\Entity\Brand;
 use App\Model\Entity\Category;
 use App\Model\Entity\InfoSheet;
 use Cake\Core\Configure;
+use Cake\Event\EventInterface;
 use Cake\Http\Response;
 use Cake\Http\Exception\NotFoundException;
 use League\Csv\Writer;
 
 class InfoSheetsController extends AppController
 {
+
+    public function beforeFilter(EventInterface $event): void
+    {
+        parent::beforeFilter($event);
+        $this->FormProtection->setConfig('unlockedActions', ['delete']);
+    }
 
     public function fullDownload(string $date=''): Response
     {
@@ -120,6 +127,8 @@ class InfoSheetsController extends AppController
 
     public function delete(int $infoSheetUid): Response
     {
+        $this->request->allowMethod(['post', 'delete']);
+
         /* @var App\Model\Table\InfoSheetsTable  $infoSheetsTable */
         $infoSheetsTable = $this->getTableLocator()->get('InfoSheets');
         $infoSheet = $infoSheetsTable->find('all', conditions: [

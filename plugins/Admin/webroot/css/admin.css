@@ -62,6 +62,11 @@ a {
 }
 
 /* START admin list */
+body.events table.list td.icon .event-series-indicator {
+    float: none;
+    margin: 0;
+}
+
 div.admin #admin-list-form label {
     float: left;
     margin-right: 5px;
@@ -213,4 +218,9 @@ ul.jquery-ui-icon {
 
 .url-edit-field {
   float: left;
+}
+
+/* html font-size is 13px in admin, sweetalert2 sizes popup (width: 32em) relative to rem => use browser default like in frontend */
+div:where(.swal2-container) div:where(.swal2-popup) {
+    font-size: 16px;
 }

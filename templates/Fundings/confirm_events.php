@@ -5,8 +5,7 @@ use App\Model\Entity\Funding;
 use Cake\Core\Configure;
 
 $this->element('addScript', ['script' =>
-    JS_NAMESPACE.".Helper.bindCancelButton();".
-    JS_NAMESPACE.".Helper.bindDeleteEventButton();"
+    JS_NAMESPACE.".Helper.bindCancelButton();"
 ]);
 
 echo $this->element('jqueryTabsWithoutAjax', [
@@ -64,13 +63,14 @@ echo $this->element('jqueryTabsWithoutAjax', [
                             ];
                             $eventActions = [];
                             if (!$event->datumstart->isPast()) {
+                                $editUrl = $this->Html->urlEventEdit($event->uid);
                                 $eventActions[] = $this->Html->link(
                                     '<i class="far fa-edit fa-border"></i>',
-                                        $this->Html->urlEventEdit($event->uid),
+                                    $event->series_uid ? 'javascript:void(0);' : $editUrl,
                                     [
                                         'title' => 'Termin bearbeiten',
                                         'escape' => false,
-                                    ]
+                                    ] + ($event->series_uid ? ['data-edit-event-series' => '1', 'data-url' => $editUrl] : []),
                                 );
                             } else {
                                 $eventActions[] = $this->Html->link(
@@ -85,11 +85,13 @@ echo $this->element('jqueryTabsWithoutAjax', [
                             }
                             $eventActions[] = $this->Html->link(
                                 '<i class="far fa-trash-alt fa-border"></i>',
-                                'javascript:void(0)',
+                                'javascript:void(0);',
                                     [
                                         'title' => 'Termin löschen',
                                         'escape' => false,
                                         'data-event-uid' => $event->uid,
+                                        'data-url' => $this->Html->urlEventDelete($event->uid),
+                                        'data-event-series' => !empty($event->series_uid) ? '1' : '0',
                                         'data-redirect-url' => $this->Html->urlFundingsConfirmEvents($funding->uid),
                                         'class' => 'delete-event',
                                         'style' => 'margin-left: 5px;',

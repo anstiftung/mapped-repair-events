@@ -422,6 +422,12 @@
         margin-bottom: 0;
     }
 
+    body.events .event-series-indicator {
+        display: block;
+        float: none;
+        margin: 0;
+        text-align: left;
+    }
     body.events #eventEditForm {
         width: 100%;
     }
@@ -498,7 +504,7 @@
     }
     #eventEditForm .input.checkbox label,
     #workshopEditForm .input.checkbox label {
-       padding-left: 0px;
+       margin-left: 0px;
     }
     #eventEditForm, div.admin div.edit .error-message,
     #workshopEditForm div.admin div.edit .error-message {

@@ -29,7 +29,7 @@ foreach($fields as $field) {
     }
 }
 
-if ($showDeleteLink) {
+if ($showDeleteLink && !isset($deleteLinkElement)) {
     if (!isset($deleteMethod)) {
         if ($hasUid) {
             $deleteMethod = '/admin/intern/ajaxSetObjectStatusToDeleted';
@@ -131,7 +131,9 @@ if ($showDeleteLink) {
             foreach ($fields as $field) {
 
                 if (isset($field['template'])) {
-                    echo '<th>' . $field['label'] . '</th>';
+                    echo '<th' . (!empty($field['class']) ? ' class="' . h($field['class']) . '"' : '') . '>' . (!empty($field['sortable'])
+                        ? $this->Paginator->sort($field['name'], $field['label'])
+                        : $field['label']) . '</th>';
                     continue;
                 }
 
@@ -207,7 +209,7 @@ if ($showDeleteLink) {
                 foreach ($fields as $field) {
 
                     if (isset($field['template'])) {
-                        echo '<td>';
+                        echo '<td' . (!empty($field['class']) ? ' class="' . h($field['class']) . '"' : '') . '>';
                         echo $this->element($field['template'], ['object' => $object]);
                         echo '</td>';
                         continue;
@@ -395,7 +397,9 @@ if ($showDeleteLink) {
                     }
 
                     echo '<td class="icon">';
-                        if ($showDeleteLinkRow) {
+                        if ($showDeleteLinkRow && isset($deleteLinkElement)) {
+                            echo $this->element($deleteLinkElement, ['object' => $object]);
+                        } elseif ($showDeleteLinkRow) {
                             echo $this->Html->link(
                                 '<i class="far fa-trash-alt fa-border"></i>',
                                 'javascript:void(0);',
@@ -431,10 +435,12 @@ if ($showDeleteLink) {
                         }
                     }
                     echo '<td class="icon">';
-                    echo $this->Html->link('<i class="far fa-edit fa-border"></i>', $this->Html->$editMethodUrl($editUid, $anchor), [
+                    $hasSeries = isset($editMethod['seriesField']) && !empty($object[$editMethod['seriesField']]);
+                    $editUrl = $this->Html->$editMethodUrl($editUid, $anchor);
+                    echo $this->Html->link('<i class="far fa-edit fa-border"></i>', $hasSeries ? 'javascript:void(0);' : $editUrl, [
                         'title' => 'bearbeiten',
-                        'escape' => false
-                    ]);
+                        'escape' => false,
+                    ] + ($hasSeries ? ['data-edit-event-series' => '1', 'data-url' => $editUrl] : []));
                     echo '</td>';
                 }
 
