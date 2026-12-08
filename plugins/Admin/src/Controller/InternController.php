@@ -457,10 +457,7 @@ class InternController extends AdminAppController
             }
         }
 
-        $referer = $this->request->getData('referer');
-        if ($referer == '') {
-            $referer = '/';
-        }
+        $referer = $this->getLocalUrl($this->request->getData('referer'));
         $this->set([
             'status' => 0,
             'msg' => 'ok',

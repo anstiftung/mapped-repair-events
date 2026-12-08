@@ -409,7 +409,7 @@ class UsersController extends AppController
                     $message = 'Der User wurde erfolgreich erstellt.';
                 }
                 $this->AppFlash->setFlashMessage($message);
-                return $this->redirect($this->request->getData('referer'));
+                return $this->redirect($this->getLocalUrl($this->request->getData('referer')));
             } else {
                 $this->AppFlash->setFlashError(__('An error occurred while saving the form. Please check your form.'));
             }

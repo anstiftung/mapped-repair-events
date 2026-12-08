@@ -201,9 +201,28 @@ class AppController extends Controller
         return $metaTags;
     }
 
+    protected function getLocalUrl(mixed $url): string
+    {
+        $url = (string) $url;
+        $parts = parse_url($url);
+        if ($parts === false) {
+            return '/';
+        }
+        if (isset($parts['scheme']) || isset($parts['host'])) {
+            if (($parts['host'] ?? '') !== $this->request->getUri()->getHost()) {
+                return '/';
+            }
+            $url = ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
+        }
+        if (!str_starts_with($url, '/') || str_starts_with($url, '//') || str_contains($url, '\\')) {
+            return '/';
+        }
+        return $url;
+    }
+
     protected function getPreparedReferer(): string
     {
-        return htmlspecialchars_decode((string) $this->getRequest()->getData('referer'));
+        return $this->getLocalUrl(htmlspecialchars_decode((string) $this->getRequest()->getData('referer')));
     }
 
     protected function setReferer(): void
@@ -214,7 +233,7 @@ class AppController extends Controller
     protected function getReferer(): string
     {
         $referer = $this->request->getData('referer') ?? $this->request->getEnv('HTTP_REFERER') ?? '/';
-        $referer = $this->addRefererParamsToUrl($referer);
+        $referer = $this->addRefererParamsToUrl($this->getLocalUrl($referer));
         return $referer;
     }
 
