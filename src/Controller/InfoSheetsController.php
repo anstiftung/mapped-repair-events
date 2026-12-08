@@ -142,7 +142,8 @@ class InfoSheetsController extends AppController
 
         $patchedEntity = $infoSheetsTable->patchEntity(
             $infoSheetsTable->get($infoSheetUid),
-            ['status' => APP_DELETED]
+            ['status' => APP_DELETED],
+            ['accessibleFields' => ['status' => true]]
         );
 
         if ($infoSheetsTable->save($patchedEntity)) {
@@ -173,7 +174,10 @@ class InfoSheetsController extends AppController
                 'status' => APP_ON,
                 'event_uid' => $eventUid
             ],
-            ['validate' => false]
+            [
+                'validate' => false,
+                'accessibleFields' => ['status' => true, 'event_uid' => true],
+            ]
         );
         $infoSheet->event = $event->first();
 
@@ -232,10 +236,13 @@ class InfoSheetsController extends AppController
             $eventsForDropdown[$event->uid] = $label;
         }
         $this->set('eventsForDropdown', $eventsForDropdown);
-        $this->_edit($infoSheet, true);
+        $this->_edit($infoSheet, true, array_keys($eventsForDropdown));
     }
 
-    private function _edit(InfoSheet $infoSheet, bool $isEditMode): ?Response
+    /**
+     * @param list<int> $allowedEventUids
+     */
+    private function _edit(InfoSheet $infoSheet, bool $isEditMode, array $allowedEventUids = []): ?Response
     {
 
         $this->set('uid', $infoSheet->uid);
@@ -277,6 +284,11 @@ class InfoSheetsController extends AppController
             $infoSheetsTable = $this->getTableLocator()->get('InfoSheets');
             $patchedEntity = $infoSheetsTable->getPatchedEntityForAdminEdit($infoSheet, $this->request->getData());
             /** @var InfoSheet $patchedEntity */
+
+            $newEventUid = (int) $this->request->getData('InfoSheets.event_uid');
+            if ($isEditMode && in_array($newEventUid, $allowedEventUids, true)) {
+                $patchedEntity->event_uid = $newEventUid;
+            }
 
             $errors = $patchedEntity->getErrors();
             if (empty($errors)) {

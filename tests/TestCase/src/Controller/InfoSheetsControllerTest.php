@@ -185,6 +185,52 @@ class InfoSheetsControllerTest extends AppTestCase
         $this->assertNotEquals(87, $infoSheet->category_id);
     }
 
+    public function testAddInfoSheetIgnoresEventUidFromRequest(): void
+    {
+        $this->loginAsOrga();
+        $this->newInfoSheetData['defect_description'] = 'Defect description';
+        $this->newInfoSheetData['device_name'] = 'Device name';
+        $this->newInfoSheetData['category_id'] = 87;
+        $this->newInfoSheetData['device_age'] = 1;
+        $this->newInfoSheetData['event_uid'] = 12;
+        $this->post(
+            Configure::read('AppConfig.htmlHelper')->urlInfoSheetNew(6),
+            [
+                'referer' => '/',
+                'InfoSheets' => $this->newInfoSheetData
+            ]
+        );
+        $infoSheetsTable = $this->getTableLocator()->get('InfoSheets');
+        $this->assertSame(0, $infoSheetsTable->find()->where(['InfoSheets.event_uid' => 12])->count());
+        $this->assertSame(1, $infoSheetsTable->find()->where(['InfoSheets.device_name' => 'Device name', 'InfoSheets.event_uid' => 6])->count());
+    }
+
+    public function testEditInfoSheetEventUid(): void
+    {
+        $this->loginAsOrga();
+        $this->newInfoSheetData['defect_description'] = 'Defect description';
+        $this->newInfoSheetData['device_name'] = 'Device name';
+        $this->newInfoSheetData['category_id'] = 87;
+        $this->newInfoSheetData['device_age'] = 1;
+        $infoSheetsTable = $this->getTableLocator()->get('InfoSheets');
+
+        // event of another workshop
+        $this->newInfoSheetData['event_uid'] = 12;
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlInfoSheetEdit(7), [
+            'referer' => '/',
+            'InfoSheets' => $this->newInfoSheetData
+        ]);
+        $this->assertEquals(6, $infoSheetsTable->get(7)->event_uid);
+
+        // event of the same workshop
+        $this->newInfoSheetData['event_uid'] = 9;
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlInfoSheetEdit(7), [
+            'referer' => '/',
+            'InfoSheets' => $this->newInfoSheetData
+        ]);
+        $this->assertEquals(9, $infoSheetsTable->get(7)->event_uid);
+    }
+
     public function testDeleteInfoSheetViaGetIsNotAllowed(): void
     {
         $this->executeLogFileAssertions = false;

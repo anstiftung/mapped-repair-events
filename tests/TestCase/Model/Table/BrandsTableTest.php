@@ -34,7 +34,7 @@ class BrandsTableTest extends AppTestCase
                 'category_id' => CategoriesFixture::SUB_CATEGORY_ID_ELECTRO_KLEINGERAETE,
                 'brand_id' => BrandsFixture::BRAND_ABACOM_ID,
             ],
-        ], ['validate' => false]));
+        ], ['validate' => false, 'accessibleFields' => ['status' => true, 'event_uid' => true]]));
 
         $counts = $this->Brands->getInfoSheetCounts([
             BrandsFixture::BRAND_ABACOM_ID,

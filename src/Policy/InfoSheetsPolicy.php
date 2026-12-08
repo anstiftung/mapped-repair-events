@@ -41,6 +41,28 @@ class InfoSheetsPolicy implements RequestPolicyInterface
 
         }
 
+        if (in_array($request->getParam('action'), ['add'])) {
+
+            if ($identity->isAdmin()) {
+                return true;
+            }
+
+            $eventUid = (int) ($request->getParam('pass')[0] ?? 0);
+            $event = TableRegistry::getTableLocator()->get('Events')->find('all',
+                conditions: [
+                    'Events.uid' => $eventUid,
+                    'Events.status > ' . APP_DELETED,
+                ],
+            )->first();
+            if ($event === null) {
+                return false;
+            }
+
+            $workshopsTable = TableRegistry::getTableLocator()->get('Workshops');
+            return $workshopsTable->isLoggedUserApproved($event->workshop_uid, $identity->uid);
+
+        }
+
         if (in_array($request->getParam('action'), ['edit', 'delete'])) {
 
             // admin are allowd to edit and delete all info sheets

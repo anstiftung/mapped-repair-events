@@ -59,6 +59,19 @@ class InfoSheetsPolicyTest extends AppTestCase
         $this->assertFalse($this->canAccess($this->getIdentity('maxmuster@mailinator.com'), 'download', [2]));
     }
 
+    public function testAdd(): void
+    {
+        $this->assertTrue($this->canAccess($this->getIdentity('admin@mailinator.com'), 'add', [12]));
+
+        $orga = $this->getIdentity('johndoe@mailinator.com');
+        $this->assertTrue($this->canAccess($orga, 'add', [6]));
+        $this->assertFalse($this->canAccess($orga, 'add', [12]));
+        $this->assertFalse($this->canAccess($orga, 'add', [999]));
+        $this->assertFalse($this->canAccess($orga, 'add', []));
+
+        $this->assertFalse($this->canAccess($this->getIdentity('maxmuster@mailinator.com'), 'add', [6]));
+    }
+
     public function testEditNotExistingInfoSheet(): void
     {
         $orga = $this->getIdentity('johndoe@mailinator.com');
