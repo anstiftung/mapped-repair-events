@@ -21,9 +21,7 @@ class InfoSheetsPolicy implements RequestPolicyInterface
         }
 
         if (in_array($request->getParam('action'), ['fullDownload'])) {
-            if ($identity->isAdmin()) {
-                return true;
-            }
+            return $identity->isAdmin();
         }
 
         if (in_array($request->getParam('action'), ['download'])) {
@@ -33,13 +31,13 @@ class InfoSheetsPolicy implements RequestPolicyInterface
             }
 
             if ($identity->isOrga()) {
-                $workshopUid = (int) $request->getParam('pass')[0];
+                $workshopUid = (int) ($request->getParam('pass')[0] ?? 0);
                 $workshopsTable = TableRegistry::getTableLocator()->get('Workshops');
                 $workshop = $workshopsTable->getWorkshopForIsUserInOrgaTeamCheck($workshopUid);
-                if ($workshopsTable->isUserInOrgaTeam($identity, $workshop)) {
-                    return true;
-                }
+                return $workshop !== null && $workshopsTable->isUserInOrgaTeam($identity, $workshop);
             }
+
+            return false;
 
         }
 
@@ -50,7 +48,7 @@ class InfoSheetsPolicy implements RequestPolicyInterface
                 return true;
             }
 
-            $infoSheetUid = (int) $request->getParam('pass')[0];
+            $infoSheetUid = (int) ($request->getParam('pass')[0] ?? 0);
             $infoSheetsTable = TableRegistry::getTableLocator()->get('InfoSheets');
 
             // orgas are allowed to edit and delete only info sheets of associated workshops
@@ -66,11 +64,12 @@ class InfoSheetsPolicy implements RequestPolicyInterface
                     ],
                 )->first();
 
-                $workshopUid = $infoSheet->event->workshop_uid;
-                $workshopsTable = TableRegistry::getTableLocator()->get('Workshops');
-                $workshop = $workshopsTable->getWorkshopForIsUserInOrgaTeamCheck($workshopUid);
-                if ($workshopsTable->isUserInOrgaTeam($identity, $workshop)) {
-                    return true;
+                if ($infoSheet !== null && $infoSheet->event !== null) {
+                    $workshopsTable = TableRegistry::getTableLocator()->get('Workshops');
+                    $workshop = $workshopsTable->getWorkshopForIsUserInOrgaTeamCheck($infoSheet->event->workshop_uid);
+                    if ($workshop !== null && $workshopsTable->isUserInOrgaTeam($identity, $workshop)) {
+                        return true;
+                    }
                 }
 
             }
