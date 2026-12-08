@@ -1,0 +1,5 @@
+# never execute scripts in upload folders (independent of the php version and handler)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule \.(php[0-9]*|phtml|phar|pht|phps|cgi|pl|py|sh)$ - [NC,F]
+</IfModule>
