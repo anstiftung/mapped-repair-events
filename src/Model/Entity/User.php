@@ -24,6 +24,8 @@ class User extends Entity implements IdentityInterface
         'uid' => false,
         'password' => false,
         'confirm' => false,
+        'password_reset_token' => false,
+        'password_reset_expires' => false,
         'status' => false,
         'created' => false,
         'modified' => false,
@@ -160,6 +162,7 @@ class User extends Entity implements IdentityInterface
 
     protected array $_hidden = [
         'password',
+        'password_reset_token',
         '_joinData',
         'UsersWorkshops'
     ];

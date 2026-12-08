@@ -7,6 +7,8 @@ use Cake\Core\Configure;
 use App\Model\Entity\User;
 use Cake\Event\EventInterface;
 use Cake\TestSuite\EmailTrait;
+use Cake\TestSuite\TestEmailTransport;
+use Cake\I18n\DateTime;
 use App\Model\Table\UsersTable;
 use Cake\Controller\Controller;
 use App\Test\Mock\GeoServiceMock;
@@ -286,26 +288,71 @@ class UsersControllerTest extends AppTestCase
         $this->assertFalse($passwordHasher->check($oldPassword, (string) $user->password));
     }
 
+    private function requestNewPassword(string $email): void
+    {
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlNeuesPasswortAnfordern(), [
+            'Users' => [
+                'email' => $email,
+            ],
+        ]);
+        $this->assertRedirectContains(Configure::read('AppConfig.htmlHelper')->urlLogin());
+        $this->assertFlashMessage('Falls ein Account mit dieser E-Mail-Adresse existiert, haben wir dir einen Link zum Zurücksetzen des Passworts geschickt.');
+        $this->runAndAssertQueue();
+    }
+
     public function testNeuesPasswortAnfordern(): void
     {
         $usersTable = $this->getTableLocator()->get('Users');
-        $userBeforeRequest = $usersTable->get(1);
-        $oldPasswordHash = (string) $userBeforeRequest->password;
+        $oldPasswordHash = (string) $usersTable->get(1)->password;
 
-        $this->post(Configure::read('AppConfig.htmlHelper')->urlNeuesPasswortAnfordern(), [
-            'Users' => [
-                'email' => 'johndoe@mailinator.com',
-            ],
-        ]);
-
-        $this->assertRedirectContains(Configure::read('AppConfig.htmlHelper')->urlLogin());
-
-        $userAfterRequest = $usersTable->get(1);
-        $this->assertNotSame($oldPasswordHash, (string) $userAfterRequest->password);
-
-        $this->runAndAssertQueue();
+        $this->requestNewPassword('johndoe@mailinator.com');
+        $this->assertSame($oldPasswordHash, (string) $usersTable->get(1)->password);
         $this->assertMailCount(1);
-        $this->assertMailContainsHtmlAt(0, 'Passwort');
+        $this->assertMailContainsHtmlAt(0, '/users/neuesPasswortBestaetigen/');
+
+        // no second mail while the link is valid
+        $this->requestNewPassword('johndoe@mailinator.com');
+        $this->assertMailCount(1);
+
+        $this->assertSame(1, preg_match('#/users/neuesPasswortBestaetigen/[a-f0-9]{64}#', TestEmailTransport::getMessages()[0]->getBodyHtml(), $matches));
+        $confirmUrl = $matches[0] ?? '';
+
+        $this->get($confirmUrl);
+        $this->assertRedirectContains(Configure::read('AppConfig.htmlHelper')->urlLogin());
+        $this->assertFlashMessage('Dir wurde ein neues Passwort zugeschickt.');
+        $newPasswordHash = (string) $usersTable->get(1)->password;
+        $this->assertNotSame($oldPasswordHash, $newPasswordHash);
+        $this->assertNull($usersTable->get(1)->password_reset_token);
+        $this->runAndAssertQueue();
+        $this->assertMailCount(2);
+        $this->assertMailContainsHtmlAt(1, 'hier ist es');
+
+        // link can only be used once
+        $this->get($confirmUrl);
+        $this->assertRedirectContains(Configure::read('AppConfig.htmlHelper')->urlNeuesPasswortAnfordern());
+        $this->assertSame($newPasswordHash, (string) $usersTable->get(1)->password);
+    }
+
+    public function testNeuesPasswortAnfordernWithUnknownEmail(): void
+    {
+        $this->requestNewPassword('unknown@mailinator.com');
+        $this->assertMailCount(0);
+    }
+
+    public function testNeuesPasswortBestaetigenWithExpiredToken(): void
+    {
+        $usersTable = $this->getTableLocator()->get('Users');
+        $oldPasswordHash = (string) $usersTable->get(1)->password;
+        $token = str_repeat('a', 64);
+        $usersTable->updateAll([
+            'password_reset_token' => hash('sha256', $token),
+            'password_reset_expires' => DateTime::now()->subMinutes(1),
+        ], [
+            'uid' => 1,
+        ]);
+        $this->get('/users/neuesPasswortBestaetigen/' . $token);
+        $this->assertRedirectContains(Configure::read('AppConfig.htmlHelper')->urlNeuesPasswortAnfordern());
+        $this->assertSame($oldPasswordHash, (string) $usersTable->get(1)->password);
     }
 
     public function testRegisterOrga(): void

@@ -373,16 +373,6 @@ class UsersTable extends AppRootTable
 
         $validator->notEmptyString('email', 'Bitte trage deine E-Mail-Adresse ein.');
         $validator->email('email', false, 'Die E-Mail-Adresse ist ungültig.');
-        $validator->add('email', 'userWithEmailExists', [
-            'rule' => function ($value, $context): bool {
-                $user = $this->find('all', conditions: [
-                    'Users.email' => $value
-                ])
-                    ->first();
-                return ! empty($user);
-            },
-            'message' => 'Wir haben diese E-Mail-Adresse nicht gefunden.'
-        ]);
 
         return $validator;
     }

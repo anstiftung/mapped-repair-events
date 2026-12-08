@@ -13,6 +13,7 @@ use App\Model\Entity\User;
 use App\Mailer\AppMailer;
 use App\Model\Entity\Page;
 use Cake\Http\Response;
+use Cake\I18n\DateTime;
 
 class UsersController extends AppController
 {
@@ -22,6 +23,7 @@ class UsersController extends AppController
         parent::beforeFilter($event);
         $this->Authentication->allowUnauthenticated([
             'neuesPasswortAnfordern',
+            'neuesPasswortBestaetigen',
             'login',
             'logout',
             'register',
@@ -231,30 +233,34 @@ class UsersController extends AppController
             if (!($user->hasErrors())) {
 
                 $user = $usersTable->find('all', conditions: [
-                    'Users.email' => $this->request->getData('Users.email')
-                ]) ->first();
-                if (!$user instanceof User) {
-                    throw new NotFoundException('user not found');
+                    'Users.email' => $this->request->getData('Users.email'),
+                    'Users.status >= ' . APP_DELETED,
+                ])->first();
+                $hasValidResetLink = $user instanceof User
+                    && $user->password_reset_expires !== null
+                    && $user->password_reset_expires->isFuture();
+                if ($user instanceof User && !$hasValidResetLink) {
+                    $user->revertPrivatizeData();
+                    $token = bin2hex(random_bytes(32));
+                    $usersTable->updateAll([
+                        'password_reset_token' => hash('sha256', $token),
+                        'password_reset_expires' => DateTime::now()->addHours(1),
+                    ], [
+                        'uid' => $user->uid,
+                    ]);
+
+                    $email = new AppMailer();
+                    $email->viewBuilder()->setTemplate('password_reset_link');
+                    $email->setSubject('Neues Passwort für '. Configure::read('AppConfig.htmlHelper')->getHostName())
+                    ->setViewVars([
+                        'token' => $token,
+                        'user' => $user,
+                    ]);
+                    $email->setTo($user->email);
+                    $email->addToQueue();
                 }
-                $user->revertPrivatizeData();
 
-                $newPassword = $usersTable->setNewPassword($user->uid);
-
-                // send email
-                $email = new AppMailer();
-                $email->viewBuilder()->setTemplate('new_password_request');
-                $email->setSubject('Neues Passwort für '. Configure::read('AppConfig.htmlHelper')->getHostName())
-                ->setViewVars([
-                    'password' => $newPassword,
-                    'user' => $user,
-                ]);
-
-                $email->setTo($this->request->getData('Users.email'));
-                $email->addToQueue();
-                $this->AppFlash->setFlashMessage('Dir wurde ein neues Passwort zugeschickt.');
-
-                $this->set('password', $newPassword);
-                $this->set('user', $user);
+                $this->AppFlash->setFlashMessage('Falls ein Account mit dieser E-Mail-Adresse existiert, haben wir dir einen Link zum Zurücksetzen des Passworts geschickt.');
 
                 return $this->redirect(Configure::read('AppConfig.htmlHelper')->urlLogin());
             } else {
@@ -264,6 +270,45 @@ class UsersController extends AppController
 
         $this->set('user', $user);
         return null;
+    }
+
+    public function neuesPasswortBestaetigen(string $token): Response
+    {
+        /** @var \App\Model\Table\UsersTable */
+        $usersTable = $this->getTableLocator()->get('Users');
+        $user = $usersTable->find('all', conditions: [
+            'Users.password_reset_token' => hash('sha256', $token),
+            'Users.password_reset_expires >' => DateTime::now(),
+            'Users.status >= ' . APP_DELETED,
+        ])->first();
+
+        if (!$user instanceof User) {
+            $this->AppFlash->setFlashError('Der Link ist ungültig oder abgelaufen. Bitte fordere ein neues Passwort an.');
+            return $this->redirect(Configure::read('AppConfig.htmlHelper')->urlNeuesPasswortAnfordern());
+        }
+
+        $user->revertPrivatizeData();
+        $newPassword = $usersTable->setNewPassword($user->uid);
+
+        $usersTable->updateAll([
+            'password_reset_token' => null,
+            'password_reset_expires' => null,
+        ], [
+            'uid' => $user->uid,
+        ]);
+
+        $email = new AppMailer();
+        $email->viewBuilder()->setTemplate('new_password_request');
+        $email->setSubject('Neues Passwort für '. Configure::read('AppConfig.htmlHelper')->getHostName())
+        ->setViewVars([
+            'password' => $newPassword,
+            'user' => $user,
+        ]);
+        $email->setTo($user->email);
+        $email->addToQueue();
+
+        $this->AppFlash->setFlashMessage('Dir wurde ein neues Passwort zugeschickt.');
+        return $this->redirect(Configure::read('AppConfig.htmlHelper')->urlLogin());
     }
 
     public function add(): Response
