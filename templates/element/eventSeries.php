@@ -98,7 +98,7 @@ if ($seriesEndDate !== false && $seriesEndDate->format('Y-m-d') === $seriesEnd) 
             <div class="series-monthly-rule-list">
                     <div class="series-monthly-rule">
                         <?= $this->Form->control('series.monthly_rules.0.position', [
-                            'type' => 'select', 'data-minimum-results-for-search' => -1, 'label' => 'Position im Monat',
+                            'type' => 'select', 'data-minimum-results-for-search' => -1, 'label' => 'Woche im Monat',
                             'options' => [1 => '1.', 2 => '2.', 3 => '3.', 4 => '4.', -1 => 'Letzter'],
                             'value' => $monthlyRule['position'] ?? '', 'empty' => $emptyOption, 'required' => true,
                         ] + $errorOptions('monthly_rules.0.position')) ?>

@@ -236,7 +236,7 @@ class EventSeries extends Entity
     private static function validateMonthlyRule(mixed $position, mixed $weekday): void
     {
         if (!in_array($position, self::MONTHLY_POSITIONS, true) || !is_string($weekday) || !isset(self::WEEKDAY_FIELDS[$weekday])) {
-            throw new InvalidArgumentException('Bitte wähle Position im Monat und Wochentag aus.');
+            throw new InvalidArgumentException('Bitte wähle Woche im Monat und Wochentag aus.');
         }
     }
 
