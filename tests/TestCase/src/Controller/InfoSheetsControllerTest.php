@@ -264,6 +264,22 @@ class InfoSheetsControllerTest extends AppTestCase
         $this->assertEquals($infoSheet->status, APP_DELETED);
     }
 
+    public function testDownloadEscapesFormulas(): void
+    {
+        $this->getTableLocator()->get('InfoSheets')->updateAll(['device_name' => '=1+1'], ['uid' => 7]);
+        $this->loginAsOrga();
+        $this->get('/laufzettel/download/2');
+        $this->assertResponseCode(200);
+        $this->assertResponseContains("'=1+1");
+    }
+
+    public function testFullDownloadAsAdmin(): void
+    {
+        $this->loginAsAdmin();
+        $this->get('/laufzettel/full-download');
+        $this->assertResponseCode(200);
+    }
+
     public function testDownloadAsOrga(): void
     {
         $this->loginAsOrga();

@@ -176,6 +176,7 @@ class Application extends BaseApplication
             'loginUrl' => Configure::read('AppConfig.htmlHelper')->urlLogin(),
             'cookie' => [
                 'expires' => new DateTime('+90 day'),
+                'secure' => true,
             ],
             'identifier' => $identifier,
         ]);

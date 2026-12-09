@@ -10,6 +10,7 @@ use Cake\Core\Configure;
 use Cake\Event\EventInterface;
 use Cake\Http\Response;
 use Cake\Http\Exception\NotFoundException;
+use League\Csv\EscapeFormula;
 use League\Csv\Writer;
 
 class InfoSheetsController extends AppController
@@ -48,11 +49,12 @@ class InfoSheetsController extends AppController
         }
 
         $writer = Writer::fromString();
+        $writer->addFormatter((new EscapeFormula())->escapeRecord(...));
         $writer->insertOne(array_keys($records[0]));
         $id = 1;
         foreach($records as &$record) {
             $record['id'] = 'anstiftung_' . $id;
-            $record['problem'] = str_replace("\r\n", " ", $record['problem']);
+            $record['problem'] = str_replace("\r\n", " ", (string) $record['problem']);
             $id++;
         }
         $writer->insertAll($records);
@@ -107,6 +109,7 @@ class InfoSheetsController extends AppController
         }
 
         $writer = Writer::fromString();
+        $writer->addFormatter((new EscapeFormula())->escapeRecord(...));
         foreach($records as &$record) {
             if ($record['Fehlerbeschreibung'] != '') {
                 $record['Fehlerbeschreibung'] = str_replace("\r\n", " ", $record['Fehlerbeschreibung']);

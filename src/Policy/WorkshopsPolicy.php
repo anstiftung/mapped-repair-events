@@ -62,7 +62,7 @@ class WorkshopsPolicy implements RequestPolicyInterface
                 return true;
             }
 
-            $workshopUid = (int) $request->getParam('pass')[0];
+            $workshopUid = (int) ($request->getParam('pass')[0] ?? 0);
 
             // all approved orgas are allowed to edit and add workshops
             $workshopsTable = TableRegistry::getTableLocator()->get('Workshops');

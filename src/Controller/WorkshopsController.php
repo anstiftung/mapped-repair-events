@@ -376,6 +376,7 @@ class WorkshopsController extends AppController
             $users = $this->User->find('all',
             conditions: [
                 'Users.uid IN' => $userUids,
+                'Users.status' => APP_ON,
             ],
             contain: [
                 'Countries',
@@ -390,6 +391,7 @@ class WorkshopsController extends AppController
                 'Workshops' => function($q) {
                     return $q->where([
                         'UsersWorkshops.approved <> \'1970-01-01 00:00:00\'',
+                        'Workshops.status' => APP_ON,
                     ]);
                 }
             ],

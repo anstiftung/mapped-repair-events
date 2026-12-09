@@ -342,9 +342,9 @@ class WorkshopsTable extends AppRootTable
         return $workshop instanceof Workshop ? $workshop : null;
     }
 
-    public function isUserInOrgaTeam(IdentityInterface|User|null $identity, Workshop $workshop): bool
+    public function isUserInOrgaTeam(IdentityInterface|User|null $identity, ?Workshop $workshop): bool
     {
-        if ($identity === null) {
+        if ($identity === null || $workshop === null) {
             return false;
         }
         $orgaTeam = $this->getOrgaTeam($workshop);

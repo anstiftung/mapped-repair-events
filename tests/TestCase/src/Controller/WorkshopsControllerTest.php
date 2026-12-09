@@ -499,6 +499,19 @@ class WorkshopsControllerTest extends AppTestCase
     }
 
 
+    public function testAjaxGetWorkshopsAndUsersForTagsExcludesInactiveUsers(): void
+    {
+        $this->getTableLocator()->get('Users')->updateAll(['status' => APP_OFF], ['uid' => 1]);
+        $this->configRequest([
+            'headers' => [
+                'X_REQUESTED_WITH' => 'XMLHttpRequest'
+            ],
+        ]);
+        $this->get('/workshops/ajaxGetWorkshopsAndUsersForTags?tags[]=3dreparieren');
+        $this->assertResponseOk();
+        $this->assertSame([], json_decode((string) $this->_response->getBody(), true)['users']);
+    }
+
     public function testDeleteWorkshop(): void
     {
         $this->loginAsAdmin();
