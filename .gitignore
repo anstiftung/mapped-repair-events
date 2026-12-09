@@ -1,6 +1,7 @@
 # CakePHP specific files #
 ##########################
 /config/.env
+/mysql.env
 
 # OS generated files #
 ######################

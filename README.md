@@ -29,6 +29,7 @@
 * clone repository from github
 * import [config/sql/database.sql](https://raw.githubusercontent.com/anstiftung/mapped-repair-events/main/config/sql/init/database.sql) in your mysql database
 * rename config/app\_custom.default.php to app\_custom.php and configure the database
+* for the local docker setup: copy mysql.env.default to mysql.env and adapt the credentials
 * run `$ composer install --optimize-autoloader`
 * run `$ npm --prefix ./webroot install ./webroot`
 * **If you have questions, please [create a new issue](https://github.com/anstiftung/mapped-repair-events/issues/new) on github**
