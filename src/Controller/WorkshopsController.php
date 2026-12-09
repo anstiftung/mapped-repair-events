@@ -543,6 +543,7 @@ class WorkshopsController extends AppController
         if ($isWorkshopFilterSet) {
             $conditions['Workshops.uid'] = (int) $this->request->getQuery('workshopUid');
             $fields[] = 'Workshops.text';
+            $fields[] = 'Workshops.image'; // fallback for event image
             $contain = array_merge($contain, [
                 'Events.Categories' => [
                     'fields' => [
@@ -621,6 +622,7 @@ class WorkshopsController extends AppController
 
                 // add category icons
                 if ($isWorkshopFilterSet) {
+                    $event->imageUrl = Configure::read('AppConfig.htmlHelper')->getEventThumbs100Image($event, $workshop);
                     $preparedEventCategories = [];
                     foreach($categories as $category) {
                         foreach($event->categories as $eventCategory) {

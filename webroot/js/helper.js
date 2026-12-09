@@ -980,7 +980,7 @@ MappedRepairEvents.Helper = {
                 calEvent += '<div class="sc"></div><br />';
             }
 
-            calEvent += ( ev.image ? '<div itemprop="image" class="imgevent"><img src="/files/uploadify/events/thumbs-100/'+ev.image+'"></div>' : '' );
+            calEvent += ( ev.imageUrl ? '<div itemprop="image" class="imgevent"><img src="'+ev.imageUrl+'"></div>' : '' );
             calEvent += '<div class="eventtitel" itemprop="name">'+ev.eventname+'</div>';
             calEvent += '<div itemprop="address" itemscope itemtype="http://schema.org/PostalAddress"><span itemprop="streetAddress">'+ev.strasse+'</span>, <span itemprop="postalCode"> '+ev.zip+'</span> <span itemprop="addressLocality">'+ev.ort+'</span>, <span itemprop="addressCountry">'+ev.land+'</span></div>';
             calEvent += '<div>'+ev.veranstaltungsort+'</div>';

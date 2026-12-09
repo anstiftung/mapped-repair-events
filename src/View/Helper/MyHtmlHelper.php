@@ -7,6 +7,7 @@ use Cake\View\View;
 use Cake\Core\Configure;
 use Cake\View\Helper\HtmlHelper;
 use App\Controller\Component\StringComponent;
+use App\Model\Entity\Event;
 use App\Model\Entity\Workshop;
 use App\Model\Entity\Funding;
 use Cake\Datasource\EntityInterface;
@@ -597,6 +598,17 @@ class MyHtmlHelper extends HtmlHelper {
     function getThumbs100Image(string $image, string $objectType): string
     {
         return FILES_DIR . 'uploadify/' . $objectType . '/thumbs-100/' . $image;
+    }
+
+    function getEventThumbs100Image(Event $event, Workshop $workshop): string
+    {
+        if ((string) $event->image !== '') {
+            return $this->getThumbs100Image($event->image, 'events');
+        }
+        if ((string) $workshop->image !== '') {
+            return $this->getThumbs100Image($workshop->image, 'workshops');
+        }
+        return $this->getThumbs100Image('rclogo-100.jpg', 'workshops');
     }
 
     function getThumbs150Image(string $image, string $objectType): string

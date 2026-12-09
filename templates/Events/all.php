@@ -64,21 +64,9 @@ $this->element('addScript', ['script' =>
 
             echo '<a title="'.$event->workshop->name.'" href="'.$this->Html->urlWorkshopDetail($event->directurl).'#datum">';
 
-                $eventImage = $event->image;
-                $eventImageType = 'events';
-
-                // take workshop image if events image is empty
-                if ($eventImage == '') {
-                    $eventImage = $event->workshop->image;
-                    $eventImageType = 'workshops';
-                }
-                // take rclogo if workshop image empty too
-                if ($eventImage == '') {
-                    $eventImage = 'rclogo-100.jpg';
-                }
                 echo '<img title="'.$event->image_alt_text.'"
                            alt="'.$event->image_alt_text.'" class="detail-image"
-                           src="'.$this->Html->getThumbs100Image($eventImage, $eventImageType).'" />';
+                           src="'.$this->Html->getEventThumbs100Image($event, $event->workshop).'" />';
 
             echo '</a>';
 
