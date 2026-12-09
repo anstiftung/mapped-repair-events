@@ -39,6 +39,7 @@ use Cake\Http\BaseApplication;
 use Cake\Http\Middleware\BodyParserMiddleware;
 use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\Http\Middleware\EncryptedCookieMiddleware;
+use Cake\Http\Middleware\RateLimitMiddleware;
 use Cake\Http\MiddlewareQueue;
 use Cake\Http\ServerRequest;
 use Cake\I18n\DateTime;
@@ -79,6 +80,18 @@ class Application extends BaseApplication
 
     }
 
+    private function getLoginRateLimitMiddleware(string $type, int $limit): RateLimitMiddleware
+    {
+        return new RateLimitMiddleware([
+            'limit' => $limit,
+            'window' => 15 * 60,
+            'message' => 'Zu viele Anmeldeversuche. Bitte versuche es in 15 Minuten erneut.',
+            'skipCheck' => fn(ServerRequestInterface $request): bool => !($request->getMethod() === 'POST' && $request->getUri()->getPath() === '/users/login'),
+            'identifierCallback' => $type === 'email' ? fn(ServerRequestInterface $request): string => mb_strtolower(trim((string) ($request instanceof ServerRequest ? $request->getData('email') : ''))) : null,
+            'keyGenerator' => fn(string $identifier): string => 'login_rate_limit_' . $type . '_' . hash('xxh3', $identifier),
+        ]);
+    }
+
     /**
      * Setup the middleware queue your application will use.
      *
@@ -103,6 +116,9 @@ class Application extends BaseApplication
             Configure::read('Security.cookieKey')
         ))
     
+        ->add($this->getLoginRateLimitMiddleware('ip', 30))
+        ->add($this->getLoginRateLimitMiddleware('email', 10))
+
         ->add(new AuthenticationMiddleware($this))
 
         ->add(new BodyParserMiddleware())
