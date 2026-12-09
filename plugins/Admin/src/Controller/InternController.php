@@ -449,7 +449,7 @@ class InternController extends AdminAppController
             ])->first();
 
             // eigene bearbeitungs-hinweise bei click auf cancel löschen
-            if ($object->currently_updated_by == $this->isLoggedIn() ? $this->loggedUser->uid : 0) {
+            if ($object !== null && $object->currently_updated_by == ($this->isLoggedIn() ? $this->loggedUser->uid : 0)) {
                 $entity = $table->patchEntity($object, [
                     'currently_updated_by' => 0
                 ], ['accessibleFields' => ['currently_updated_by' => true]]);
