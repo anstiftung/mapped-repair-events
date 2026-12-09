@@ -40,12 +40,15 @@ use Cake\Http\Middleware\BodyParserMiddleware;
 use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\Http\Middleware\EncryptedCookieMiddleware;
 use Cake\Http\Middleware\RateLimitMiddleware;
+use Cake\Http\Middleware\SecurityHeadersMiddleware;
 use Cake\Http\MiddlewareQueue;
 use Cake\Http\ServerRequest;
 use Cake\I18n\DateTime;
 use Cake\Routing\Middleware\AssetMiddleware;
 use Cake\Routing\Middleware\RoutingMiddleware;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
 class Application extends BaseApplication
     implements AuthenticationServiceProviderInterface, AuthorizationServiceProviderInterface
@@ -101,6 +104,20 @@ class Application extends BaseApplication
     public function middleware(MiddlewareQueue $middlewareQueue): MiddlewareQueue
     {
         $middlewareQueue
+
+        ->add((new SecurityHeadersMiddleware())
+            ->noSniff()
+            ->setReferrerPolicy(SecurityHeadersMiddleware::STRICT_ORIGIN_WHEN_CROSS_ORIGIN)
+        )
+
+        ->add(function (ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface {
+            $response = $handler->handle($request)
+                ->withHeader('Strict-Transport-Security', 'max-age=31536000');
+            if (!str_starts_with(strtolower($request->getUri()->getPath()), '/widgets/')) {
+                $response = $response->withHeader('X-Frame-Options', 'SAMEORIGIN');
+            }
+            return $response;
+        })
 
         // Handle plugin/theme assets like CakePHP normally does.
         ->add(new AssetMiddleware([
