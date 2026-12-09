@@ -231,6 +231,16 @@ class InfoSheetsControllerTest extends AppTestCase
         $this->assertEquals(9, $infoSheetsTable->get(7)->event_uid);
     }
 
+    public function testEditInfoSheetRefererIsEncodedInScript(): void
+    {
+        $this->loginAsOrga();
+        $this->configRequest(['headers' => ['Referer' => "http://localhost/x');probe();//"]]);
+        $this->get(Configure::read('AppConfig.htmlHelper')->urlInfoSheetEdit(7));
+        $this->assertResponseOk();
+        $this->assertResponseNotContains("'/x');probe();//'");
+        $this->assertResponseContains('bindCancelButtonWithFixedRedirect(\'7\', "\\/x\\u0027);probe();\\/\\/");');
+    }
+
     public function testDeleteInfoSheetViaGetIsNotAllowed(): void
     {
         $this->executeLogFileAssertions = false;
