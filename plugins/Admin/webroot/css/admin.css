@@ -224,3 +224,15 @@ ul.jquery-ui-icon {
 div:where(.swal2-container) div:where(.swal2-popup) {
     font-size: 16px;
 }
+
+.swal2-container .select2-dropdown {
+    font-size: 14px;
+    color: #545454;
+}
+.swal2-container .select2-search__field {
+    font: inherit;
+    color: inherit;
+}
+.swal2-popup .select2-container--default .select2-selection--single .select2-selection__rendered {
+    color: inherit;
+}

@@ -71,6 +71,10 @@ if ($showDeleteLink && !isset($deleteLinkElement)) {
         <div class="top-right-wrapper">
 
         <?php
+        if (isset($additionalButtons)) {
+            echo $additionalButtons;
+        }
+
         if (isset($selectableActions)) {
             foreach($selectableActions as $selectableAction) {
                 echo $this->Html->link(

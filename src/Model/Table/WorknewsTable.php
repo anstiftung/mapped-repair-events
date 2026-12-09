@@ -55,6 +55,58 @@ class WorknewsTable extends AppTable
     }
 
     /**
+     * @return array<int, string>
+     */
+    public function getWorkshopsForMoveDropdown(bool $withSubscriptionsOnly): array
+    {
+        $query = $this->Workshops->find()
+            ->select(['uid', 'name', 'status', 'count' => $this->find()->func()->count('Worknews.id')])
+            ->leftJoin(['Worknews' => 'worknews'], ['Worknews.workshop_uid = Workshops.uid'])
+            ->where(['Workshops.status >' => APP_DELETED, 'Workshops.name <>' => ''])
+            ->groupBy(['Workshops.uid'])
+            ->orderBy(['Workshops.name' => 'ASC'])
+            ->disableHydration();
+        if ($withSubscriptionsOnly) {
+            $query->having(['count >' => 0]);
+        }
+        return $query->all()->combine('uid', fn($workshop) =>
+            mb_strimwidth($workshop['name'], 0, 60, '…')
+            . ($workshop['status'] === APP_OFF ? ' (offline)' : '')
+            . ($withSubscriptionsOnly ? ' (' . $workshop['count'] . ')' : '')
+        )->toArray();
+    }
+
+    /**
+     * @return array{moveCount: int, deleteCount: int}
+     */
+    public function getMoveCounts(int $sourceWorkshopUid, int $targetWorkshopUid): array
+    {
+        $deleteCount = $this->find()->where($this->getDuplicateConditions($sourceWorkshopUid, $targetWorkshopUid))->count();
+        $total = $this->find()->where(['workshop_uid' => $sourceWorkshopUid])->count();
+        return ['moveCount' => $total - $deleteCount, 'deleteCount' => $deleteCount];
+    }
+
+    /**
+     * @return array{moveCount: int, deleteCount: int}
+     */
+    public function moveAll(int $sourceWorkshopUid, int $targetWorkshopUid): array
+    {
+        return $this->getConnection()->transactional(fn() => [
+            'deleteCount' => $this->deleteAll($this->getDuplicateConditions($sourceWorkshopUid, $targetWorkshopUid)),
+            'moveCount' => $this->updateAll(['workshop_uid' => $targetWorkshopUid], ['workshop_uid' => $sourceWorkshopUid]),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getDuplicateConditions(int $sourceWorkshopUid, int $targetWorkshopUid): array
+    {
+        $emailsAtTarget = $this->find()->select(['email'])->where(['workshop_uid' => $targetWorkshopUid])->all()->extract('email')->toList();
+        return ['workshop_uid' => $sourceWorkshopUid, 'email IN' => $emailsAtTarget ?: ['']];
+    }
+
+    /**
      * @param \Cake\ORM\Query\SelectQuery<\App\Model\Entity\Worknews> $subscribers
      * @param array<string> $dirtyFields
      * @param array<string, mixed> $originalValues
