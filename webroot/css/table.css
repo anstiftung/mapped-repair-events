@@ -35,6 +35,10 @@ table.list th.icon {
     text-align: center;
     width: 16px;
 }
+table.list td.center,
+table.list th.center {
+    text-align: center;
+}
 table.list tr.deactivated {
     opacity: 0.6;
 }

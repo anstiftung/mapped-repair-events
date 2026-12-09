@@ -27,6 +27,17 @@ class WorknewsTable extends AppTable
         $this->addBehavior('Timestamp');
     }
 
+    /**
+     * @param array<int> $ids
+     */
+    public function setOverquotaMultiple(array $ids, bool $overquota): int
+    {
+        if (empty($ids)) {
+            return 0;
+        }
+        return $this->updateAll(['overquota' => $overquota], ['id IN' => $ids]);
+    }
+
     public function validationDefault(Validator $validator): Validator
     {
         $validator->email('email', true, 'Bitte trage eine gültige E-Mail-Adresse ein.');

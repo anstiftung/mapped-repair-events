@@ -84,7 +84,7 @@ if ($showDeleteLink && !isset($deleteLinkElement)) {
                         'class' => 'button selectable-action disabled',
                         'disabled' => 'disabled',
                         'data-url' => $selectableAction['url'],
-                    ],
+                    ] + (!empty($selectableAction['yesNo']) ? ['data-yes-no' => '1'] : []),
                 );
             }
         }

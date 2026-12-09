@@ -36,10 +36,15 @@ class WorknewsController extends AdminAppController
                 'searchType' => 'search',
                 'negate' => true,
             ],
+            'Worknews.overquota' => [
+                'searchType' => 'equal',
+                'extraDropdown' => true,
+            ],
         ]);
+        $this->generateSearchConditions('opt-1');
 
         parent::beforeFilter($event);
-        $this->FormProtection->setConfig('unlockedActions', ['moveAll']);
+        $this->FormProtection->setConfig('unlockedActions', ['moveAll', 'setOverquotaMultiple']);
 
     }
 
@@ -81,6 +86,22 @@ class WorknewsController extends AdminAppController
         );
         $this->set(['status' => 0, 'msg' => ''] + $counts);
         $this->viewBuilder()->setOption('serialize', ['status', 'msg', 'moveCount', 'deleteCount']);
+    }
+
+    public function setOverquotaMultiple(): Response
+    {
+        $this->request->allowMethod(['post']);
+
+        $selectedIds = array_values(array_filter(
+            array_map('intval', explode(',', (string) $this->request->getData('selectedIds', ''))),
+            fn(int $id) => $id > 0,
+        ));
+        $overquota = (string) $this->request->getData('value') === '1';
+
+        $worknewsTable = $this->getTableLocator()->get('Worknews');
+        $affectedCount = $worknewsTable->setOverquotaMultiple($selectedIds, $overquota);
+        $this->AppFlash->setFlashMessage($affectedCount . ' Abos erfolgreich auf Over Quota "' . ($overquota ? 'ja' : 'nein') . '" gesetzt.');
+        return $this->redirect($this->getReferer());
     }
 
     public function moveAll(): Response

@@ -18,7 +18,13 @@ echo $this->element('list',
     [
         'objects' => $objects,
         'heading' => 'Abos',
-        'selectable' => false,
+        'selectable' => true,
+        'selectableActions' => [
+            'overquota' => ['url' => '/admin/worknews/setOverquotaMultiple', 'label' => 'Over Quota', 'yesNo' => true],
+        ],
+        'optionalSearchForms' => [
+            ['options' => ['1' => 'Over Quota: ja', '0' => 'Over Quota: nein'], 'value' => 'Worknews.overquota', 'label' => 'Over Quota'],
+        ],
         'additionalButtons' => $additionalButtons,
         'fields' => [
             ['name' => 'id', 'label' => 'ID'],
@@ -29,6 +35,7 @@ echo $this->element('list',
             ['name' => 'activation_email_resent', 'type' => 'datetime', 'label' => 'Link erneut gesendet'],
             ['name' => 'created', 'type' => 'datetime', 'label' => 'erstellt'],
             ['name' => 'modified', 'type' => 'datetime', 'label' => 'geändert'],
+            ['name' => 'overquota', 'label' => 'Over Quota', 'template' => 'list/worknews/overquota', 'sortable' => true, 'class' => 'center'],
         ],
     ]
     );

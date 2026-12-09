@@ -48,21 +48,30 @@ class RowMarker {
     handleActionButtonClick(event) {
         const button = $(event.target);
         
-        // Skip if button is disabled
         if (button.hasClass('disabled')) {
             return;
         }
 
-        // Get selected row IDs
-        const selectedRows = $('table.list').find(this.rowMarkerCheckboxSelector + ':checked').closest('tr');
-        const selectedIds = selectedRows.map(function() {
+        const selectedIds = this.getSelectedIds();
+
+        if (button.data('yes-no')) {
+            this.handleYesNoAction(button, selectedIds);
+        } else {
+            this.handleConfirmAction(button, selectedIds);
+        }
+    }
+
+    getSelectedIds() {
+        return $('table.list').find(this.rowMarkerCheckboxSelector + ':checked').closest('tr').map(function() {
             return parseInt($(this).find('td.id').text());
         }).get();
+    }
 
-        // Build action URL with selected IDs
+    /**
+     * Confirm dialog, then redirects to action url with selected ids
+     */
+    handleConfirmAction(button, selectedIds) {
         const newUrl = button.data('url') + '?selectedIds=' + selectedIds.join(',');
-
-        // Display confirmation prompt
         Swal.fire({
             ...MappedRepairEvents.Helper.getSwalDefaultProps(),
             html: `Möchtest du die Aktion <b>${this.getOriginalButtonLabel(button)}</b> wirklich ausführen?<br />Ausgewählte Zeilen: ${selectedIds.length}`,
@@ -72,6 +81,28 @@ class RowMarker {
         }).then(function(result) {
             if (result.isConfirmed) {
                 window.location.href = newUrl;
+            }
+        });
+    }
+
+    /**
+     * Yes / No / Cancel dialog, then POSTs selected ids with value 1 (yes) or 0 (no)
+     */
+    handleYesNoAction(button, selectedIds) {
+        Swal.fire({
+            ...MappedRepairEvents.Helper.getSwalDefaultProps(),
+            html: `<b>${this.getOriginalButtonLabel(button)}</b> für die ausgewählten Zeilen setzen?<br />Ausgewählte Zeilen: ${selectedIds.length}`,
+            showDenyButton: true,
+            showCancelButton: true,
+            confirmButtonText: 'Ja',
+            denyButtonText: 'Nein',
+            cancelButtonText: 'Abbrechen',
+        }).then(function(result) {
+            if (result.isConfirmed || result.isDenied) {
+                MappedRepairEvents.Helper.submitPostForm(button.data('url'), {
+                    selectedIds: selectedIds.join(','),
+                    value: result.isConfirmed ? 1 : 0,
+                });
             }
         });
     }
