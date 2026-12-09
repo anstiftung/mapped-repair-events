@@ -8,10 +8,10 @@ use Cake\Core\Configure;
     <div class="address-wrapper">
 
 <?php
-if ($workshop->image != '') echo '<img title="' . h($workshop->name). '" alt="' . h($workshop->name) . '" class="detail-image"
+if ($workshop->image != '') echo '<img title="' . h($workshop->name, false) . '" alt="' . h($workshop->name, false) . '" class="detail-image"
 src="' . $this->Html->getThumbs150Image($workshop->image, 'workshops') . '" />';
 
-else echo '<img alt="' . $workshop->name . '" class="detail-image"
+else echo '<img alt="' . h($workshop->name, false) . '" class="detail-image"
 src="' . $this->Html->getThumbs150Image('rclogo-150.jpg', 'workshops') . '" />';
 
 echo '<strong>' . $workshop->name . '</strong><span style="margin-left:3px;color:#fff;font-size:8px;">' . $workshop->uid . '</span><br />';
@@ -111,7 +111,7 @@ if(!empty($workshop->categories)) { ?>
         <div class="skill-icons">
             <?php
                 foreach($workshop->categories as $category) {
-                    echo '<div title="'.$category->name.'" class="skill_icon '.$category->icon.'"></div>';
+                    echo '<div title="'.h($category->name, false).'" class="skill_icon '.$category->icon.'"></div>';
                 }
             ?>
         </div>

@@ -84,9 +84,9 @@ echo '<div class="editor-text">';
 
 if ($showImage) {
       if ($type == 'preview') {
-        echo '<a title="'.$post->name.'" href="'.$this->Html->urlPostDetail($post->url).'">';
+        echo '<a title="'.h($post->name, false).'" href="'.$this->Html->urlPostDetail($post->url).'">';
       }
-        echo '<img alt="'.$post->image_alt_text.'" title="'.$post->image_alt_text.'"
+        echo '<img alt="'.h($post->image_alt_text, false).'" title="'.h($post->image_alt_text, false).'"
             src="'.$this->Html->$imageSizeFunction($post->image, 'posts').'" />';
       if ($type == 'preview') {
         echo '</a>';

@@ -51,15 +51,15 @@ $this->element('addScript', ['script' =>
 
         echo '<div class="item-wrapper">';
 
-            echo '<a title="'.$workshop->name.'" href="'.$this->Html->urlWorkshopDetail($workshop->url).'">';
+            echo '<a title="'.h($workshop->name, false).'" href="'.$this->Html->urlWorkshopDetail($workshop->url).'">';
                 if ($workshop->image != '') {
-                    echo '<img title="'.h($workshop->name).'"
-                               alt="'.h($workshop->name).'" class="detail-image"
+                    echo '<img title="'.h($workshop->name, false).'"
+                               alt="'.h($workshop->name, false).'" class="detail-image"
                                src="'.$this->Html->getThumbs100Image($workshop->image, 'workshops').'" />';
 
                 } else {
-                    echo '<img title="'.h($workshop->name).'"
-                               alt="'.h($workshop->name).'" class="detail-image"
+                    echo '<img title="'.h($workshop->name, false).'"
+                               alt="'.h($workshop->name, false).'" class="detail-image"
                                src="'.$this->Html->getThumbs100Image('rclogo-100.jpg', 'workshops').'" />';
                 }
             echo '</a>';

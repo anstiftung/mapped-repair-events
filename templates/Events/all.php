@@ -33,7 +33,7 @@ $this->element('addScript', ['script' =>
             <?php
                 foreach($preparedCategories as $category) {
                     echo '<a href="'.$category['href'].'"
-                             title="'.$category['name'].'"
+                             title="'.h($category['name'], false).'"
                              id="category-'.$category['id'].'"
                              class="lstCat skill_icon '.$category['icon'].' '.$category['class'] .'">
                     </a>';
@@ -62,10 +62,10 @@ $this->element('addScript', ['script' =>
 
         echo '<div class="item-wrapper">';
 
-            echo '<a title="'.$event->workshop->name.'" href="'.$this->Html->urlWorkshopDetail($event->directurl).'#datum">';
+            echo '<a title="'.h($event->workshop->name, false).'" href="'.$this->Html->urlWorkshopDetail($event->directurl).'#datum">';
 
-                echo '<img title="'.$event->image_alt_text.'"
-                           alt="'.$event->image_alt_text.'" class="detail-image"
+                echo '<img title="'.h($event->image_alt_text, false).'"
+                           alt="'.h($event->image_alt_text, false).'" class="detail-image"
                            src="'.$this->Html->getEventThumbs100Image($event, $event->workshop).'" />';
 
             echo '</a>';
@@ -89,7 +89,7 @@ $this->element('addScript', ['script' =>
                     }
                 }
                 echo '<div
-                         title="'.$preparedCategory['name'].'"
+                         title="'.h($preparedCategory['name'], false).'"
                          class="lstCatNew skill_icon small '.$preparedCategory['icon'].' '.$categoryClass .'">
                     </div>';
             }
