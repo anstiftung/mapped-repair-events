@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Model\Entity\Worknews;
 use App\Test\TestCase\AppTestCase;
 use App\Test\TestCase\Traits\LogFileAssertionsTrait;
 use App\Test\TestCase\Traits\LoginTrait;
@@ -518,6 +519,31 @@ class WorkshopsControllerTest extends AppTestCase
         $worknewsTable = $this->getTableLocator()->get('Worknews');
         $worknews = $worknewsTable->find()->all();
         $this->assertEquals(1, count($worknews));
+    }
+
+
+    public function testWorknewsSubscribeCannotOverwriteExistingSubscription(): void
+    {
+        $worknewsTable = $this->getTableLocator()->get('Worknews');
+        $existing = $worknewsTable->find()->where(['Worknews.email' => 'worknews-test@mailinator.com', 'Worknews.workshop_uid' => 2])->first();
+
+        $this->post(Configure::read('AppConfig.htmlHelper')->urlWorkshopDetail('test-workshop'), [
+            'botEwX482' => 1,
+            'Worknews' => [
+                'id' => $existing->id,
+                'workshop_uid' => 2,
+                'email' => 'new-subscriber@mailinator.com',
+                'confirm' => Worknews::STATUS_OK,
+            ],
+        ]);
+
+        $existingAfter = $worknewsTable->get($existing->id);
+        $this->assertEquals('worknews-test@mailinator.com', $existingAfter->email);
+        $this->assertEquals(Worknews::STATUS_OK, $existingAfter->confirm);
+
+        $new = $worknewsTable->find()->where(['Worknews.email' => 'new-subscriber@mailinator.com'])->first();
+        $this->assertNotNull($new);
+        $this->assertNotEquals(Worknews::STATUS_OK, $new->confirm);
     }
 
 }

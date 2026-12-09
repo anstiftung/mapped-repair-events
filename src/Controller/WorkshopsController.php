@@ -723,14 +723,9 @@ class WorkshopsController extends AppController
 
             $confirmationCode = md5(StringComponent::createRandomString());
             $unsubscribeCode = md5(StringComponent::createRandomString());
-            $mergedData = array_merge(
-                $this->request->getData(),
-                [
-                    'confirm' => $confirmationCode,
-                    'unsub' => $unsubscribeCode
-                ]
-            );
-            $worknews = $this->Worknews->newEntity($mergedData);
+            $worknews = $this->Worknews->newEntity($this->request->getData());
+            $worknews->confirm = $confirmationCode;
+            $worknews->unsub = $unsubscribeCode;
             if (!($worknews->hasErrors())) {
                 $this->Worknews->save($worknews);
 

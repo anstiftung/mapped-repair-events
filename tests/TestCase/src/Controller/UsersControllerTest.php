@@ -263,6 +263,24 @@ class UsersControllerTest extends AppTestCase
         $this->assertEquals(1, $workshop->owner);
     }
 
+    public function testRegisterIgnoresStatusAndConfirmFromRequest(): void
+    {
+        $this->post(
+            Configure::read('AppConfig.htmlHelper')->urlRegisterOrga(),
+            [
+                'status' => APP_ON,
+                'confirm' => 'manipulated',
+                'Users' => $this->validUserData,
+            ]
+        );
+        $this->assertRedirectContains('/');
+
+        $user = $this->getTableLocator()->get('Users')->find()->where(['Users.email' => $this->validUserData['email']])->first();
+        $this->assertEquals(APP_OFF, $user->status);
+        $this->assertNotEquals('manipulated', $user->confirm);
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{32}$/', $user->confirm);
+    }
+
     public function testPasswortAendernKeepsAmpersandUntouched(): void
     {
         $this->loginAsOrga();

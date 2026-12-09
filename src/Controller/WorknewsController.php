@@ -45,15 +45,10 @@ class WorknewsController extends AppController {
             return $this->redirect('/');
         }
 
-        $this->Worknews->save(
-            $this->Worknews->patchEntity(
-                $this->Worknews->get($worknews->id),
-                [
-                    'confirm' => Worknews::STATUS_OK,
-                    'modified' => DateTime::now()
-                ]
-            )
-        );
+        $worknewsEntity = $this->Worknews->get($worknews->id);
+        $worknewsEntity->confirm = Worknews::STATUS_OK;
+        $worknewsEntity->modified = DateTime::now();
+        $this->Worknews->save($worknewsEntity);
         $this->AppFlash->setFlashMessage(__('Your subscription is activated!'));
 
         return $this->redirect($worknews->workshop->url);

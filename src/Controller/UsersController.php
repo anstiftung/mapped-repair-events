@@ -750,14 +750,13 @@ class UsersController extends AppController
 
                 $user = $this->request->getData();
                 $user['Users']['confirm'] = md5(StringComponent::createRandomString());
-                $user['Users']['status'] = APP_OFF;
-                $user['Users']['private'] = $usersTable->getDefaultPrivateFields();
-                // confirm and status are set above by the server, not taken from the request
                 $userEntity = $usersTable->newEntity($user, [
                     'validate' => 'Registration',
-                    'accessibleFields' => ['confirm' => true, 'status' => true],
                     'associated' => $usersTable->getAssociatedForUserForms(),
                 ]);
+                $userEntity->confirm = $user['Users']['confirm'];
+                $userEntity->status = APP_OFF;
+                $userEntity->private = $usersTable->getDefaultPrivateFields();
                 $userEntity = $this->stripTagsFromFields($userEntity, 'User');
                 $result = $usersTable->save($userEntity);
 
