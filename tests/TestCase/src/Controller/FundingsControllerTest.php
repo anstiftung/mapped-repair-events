@@ -529,7 +529,7 @@ class FundingsControllerTest extends AppTestCase
         $fundingsTable = $this->getTableLocator()->get('Fundings');
         $fundingsTable->save($funding);
         $this->expectException(NotFoundException::class);
-        $this->expectExceptionMessage('funding (UID: ' . $fundingUid . ') is submitted and cannot be deleted');
+        $this->expectExceptionMessageIsOrContains('funding (UID: ' . $fundingUid . ') is submitted and cannot be deleted');
         
         $funding->submit_date = null;
         $fundingsTable->deleteCustom($fundingUid);

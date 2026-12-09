@@ -86,7 +86,7 @@ class EventSeriesTableTest extends AppTestCase
         $created = $this->createSeries();
         $series = $this->getTableLocator()->get('EventSeries');
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Eine bestehende Terminserie kann nicht geändert werden.');
+        $this->expectExceptionMessageIsOrContains('Eine bestehende Terminserie kann nicht geändert werden.');
         $series->prepare($created[0], $this->data(), $this->settings());
     }
 
@@ -168,14 +168,14 @@ class EventSeriesTableTest extends AppTestCase
         $table = $this->getTableLocator()->get('EventSeries');
         $original = new Event(['workshop_uid' => 2]);
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Bitte wähle mindestens einen Termin aus.');
+        $this->expectExceptionMessageIsOrContains('Bitte wähle mindestens einen Termin aus.');
         $table->prepare($original, $this->data(), $this->settings() + ['excluded' => ['2041-01-12', '2041-02-09', '2041-03-09']]);
     }
 
     public function testRejectsInvalidExclusions(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Die ausgeschlossenen Termine sind ungültig.');
+        $this->expectExceptionMessageIsOrContains('Die ausgeschlossenen Termine sind ungültig.');
         $this->getTableLocator()->get('EventSeries')->prepare(
             new Event(['workshop_uid' => 2]), $this->data(), $this->settings() + ['excluded' => 'invalid'],
         );

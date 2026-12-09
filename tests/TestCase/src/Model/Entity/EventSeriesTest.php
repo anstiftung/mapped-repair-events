@@ -154,7 +154,7 @@ class EventSeriesTest extends TestCase
     public function testTooManyMonthlyRulesAreRejected(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Bitte lege genau eine Monatsregel fest.');
+        $this->expectExceptionMessageIsOrContains('Bitte lege genau eine Monatsregel fest.');
         $this->dates(['monthly_rules' => array_fill(0, 2, ['position' => '1', 'weekday' => 'MO'])]);
     }
 

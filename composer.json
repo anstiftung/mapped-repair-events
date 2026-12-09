@@ -32,7 +32,7 @@
         "druidfi/mysqldump-php": "^2.0",
         "dereuromark/cakephp-queue": "8.*",
         "tecnickcom/tcpdf": "^6.7",
-        "rlanvin/php-rrule": "^2.6"
+        "rlanvin/php-rrule": "^3.0"
     },
     "require-dev": {
         "cakephp/debug_kit": "5.*",
