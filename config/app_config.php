@@ -115,7 +115,7 @@ return [
         'notificationMailAddress' => 'office@example.com',
         'statisticsEnabled' => true,
         'mapWidgetEnabled' => true,
-        'fundingsEnabled' => true,
+        'fundingsEnabled' => false,
         'fundingsStartDate' => '2024-12-01',
         'fundingsEndDateNTime' => '2025-02-24 23:59:59',
         'activeUsersFrontendEnabled' => true,

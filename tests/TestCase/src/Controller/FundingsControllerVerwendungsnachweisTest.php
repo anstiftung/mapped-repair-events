@@ -28,6 +28,12 @@ class FundingsControllerVerwendungsnachweisTest extends AppTestCase
     use QueueTrait;
 
 
+    public function setUp(): void
+    {
+        parent::setUp();
+        Configure::write('AppConfig.fundingsEnabled', true);
+    }
+
     public function testVerwendungsnachweisLoggedOut(): void
     {
         $testFundingUid = 10;
