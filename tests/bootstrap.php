@@ -31,6 +31,7 @@ $migrations->migrate(['connection' => 'test']);
 // above, so keep it in memory for the whole run.
 $schemaCache = new ArrayEngine();
 $schemaCache->init();
+/** @var \Cake\Database\Connection $testConnection */
 $testConnection = ConnectionManager::get('test');
 $testConnection->setSchemaCollection(new CachedCollection(new Collection($testConnection), 'test', $schemaCache));
 
