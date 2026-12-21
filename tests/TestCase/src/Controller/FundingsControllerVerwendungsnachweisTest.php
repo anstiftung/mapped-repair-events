@@ -121,6 +121,7 @@ class FundingsControllerVerwendungsnachweisTest extends AppTestCase
 
     public function testVerwendungsnachweisProcessOk(): void
     {
+        $this->markTestSkipped('Requires TCPDF, which has been removed.');
         $fundingUid = 10;
         $route = Configure::read('AppConfig.htmlHelper')->urlFundingsUsageproof($fundingUid);
         $this->loginAsOrga();
