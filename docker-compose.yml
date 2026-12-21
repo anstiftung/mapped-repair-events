@@ -37,7 +37,7 @@ services:
   database-test:
     image: mariadb:10.11
     container_name: rep.database.test
-    command: --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 # data is on tmpfs, durability is not needed
+    command: --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=0 # data is on tmpfs, durability is not needed
     restart: unless-stopped
     tmpfs: /var/lib/mysql:exec,size=512M #smaller size (eg. 256M) lead to failing tests
     ports:
