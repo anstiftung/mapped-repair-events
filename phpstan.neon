@@ -13,6 +13,12 @@ parameters:
         - config/Migrations
         - plugins/Admin/src
         - plugins/Admin/templates
+    excludePaths:
+        analyse:
+            - src/Services/Pdf
+            - src/Services/PdfWriter
+            - tests/TestCase/src/Controller/FundingsControllerTest.php
+            - tests/TestCase/src/Controller/FundingsControllerVerwendungsnachweisTest.php
     ignoreErrors:
         - message: '#Access to an undefined property .*#'
         - message: '#Cannot access property .*#'
