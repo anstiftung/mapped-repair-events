@@ -282,13 +282,15 @@ class InfoSheetsTable extends AppRootTable
     }
 
     /**
-     * Returns the number of active info sheets per id of the given field, e.g. per category_id or brand_id.
-     *
      * @param array<int> $ids
      * @return array<int, int>
      */
     public function getCountsGroupedByField(string $field, array $ids): array
     {
+        if ($ids === []) {
+            return [];
+        }
+
         $query = $this->find('all')
         ->select([
             $field,
