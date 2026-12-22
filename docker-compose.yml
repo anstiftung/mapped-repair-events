@@ -2,6 +2,7 @@ services:
   php-fpm:
     build: .
     container_name: rep.php
+    mem_limit: 6g
     restart: unless-stopped
     working_dir: /app
     user: ${CURRENT_UID}
