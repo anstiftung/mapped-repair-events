@@ -37,7 +37,7 @@ function initCal(){
            center: 'title',
            right: 'next'
         },
-        <?php if ( $event ): ?>initialDate : '<?php echo $event[1]; ?>',<?php endif; ?>
+        <?php if ( $event ): ?>initialDate : <?php echo $this->Html->jsonForScript($event[1]); ?>,<?php endif; ?>
         locale: 'de',
         contentHeight: 340,
         // FullCalendar v7 renders day cells as plain divs with hashed/atomic
@@ -221,7 +221,7 @@ function getEvents() {
 
     <?php if ($event): ?>
         if (!autoClicked) {
-            MappedRepairEvents.Helper.showEventDetail('<?php echo json_encode($event); ?>', false);
+            MappedRepairEvents.Helper.showEventDetail(<?php echo $this->Html->jsonForScript($this->Html->jsonForScript($event)); ?>, false);
             autoClicked = true;
         }
     <?php endif; ?>

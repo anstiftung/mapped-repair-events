@@ -7,11 +7,24 @@ use ArrayObject;
 use Cake\Core\Configure;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
+use Cake\Validation\Validator;
 
 /**
  * for tables with single image upload (field "image", files named by uid in files/uploadify/{table})
  */
 trait ImageUploadTrait {
+
+    /**
+     * @param \Cake\Event\EventInterface<\Cake\Datasource\RepositoryInterface> $event
+     */
+    public function buildValidator(EventInterface $event, Validator $validator, string $name): void
+    {
+        $validator->allowEmptyString('image');
+        $validator->add('image', 'validImage', [
+            'rule' => fn(mixed $value): bool => is_string($value) && $this->isValidImage($value),
+            'message' => 'Das Bild ist nicht gültig. Bitte lade es erneut hoch.',
+        ]);
+    }
 
     /**
      * removed image files are deleted after the (outermost) transaction is committed
@@ -32,7 +45,7 @@ trait ImageUploadTrait {
 
     public function isValidImage(string $image): bool
     {
-        return (bool) preg_match('/^\d+\.(jpe?g|jfif|png|gif)$/i', explode('?', $image)[0]);
+        return (bool) preg_match('/^\d+\.(jpe?g|jfif|png|gif)(\?\d+)?$/iD', $image);
     }
 
     /**
@@ -73,7 +86,7 @@ trait ImageUploadTrait {
     {
         $image = (string) $entity->get('image');
         $uid = (int) $entity->get('uid');
-        if ($image === '' || str_starts_with($image, $uid . '.')) {
+        if ($image === '' || ($this->isValidImage($image) && str_starts_with($image, $uid . '.'))) {
             return;
         }
         if (!$this->isValidImage($image)) {

@@ -590,14 +590,19 @@ class MyHtmlHelper extends HtmlHelper {
         return '/feed.rss';
     }
 
+    function jsonForScript(mixed $value): string
+    {
+        return json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_THROW_ON_ERROR);
+    }
+
     function getThumbs50Image(string $image, string $objectType): string
     {
-        return FILES_DIR . 'uploadify/' . $objectType . '/thumbs-50/' . $image;
+        return FILES_DIR . 'uploadify/' . $objectType . '/thumbs-50/' . h($image, false);
     }
 
     function getThumbs100Image(string $image, string $objectType): string
     {
-        return FILES_DIR . 'uploadify/' . $objectType . '/thumbs-100/' . $image;
+        return FILES_DIR . 'uploadify/' . $objectType . '/thumbs-100/' . h($image, false);
     }
 
     function getEventThumbs100Image(Event $event, Workshop $workshop): string
@@ -613,17 +618,17 @@ class MyHtmlHelper extends HtmlHelper {
 
     function getThumbs150Image(string $image, string $objectType): string
     {
-        return FILES_DIR . 'uploadify/' . $objectType . '/thumbs-150/' . $image;
+        return FILES_DIR . 'uploadify/' . $objectType . '/thumbs-150/' . h($image, false);
     }
 
     function getThumbs300Image(string $image, string $objectType): string
     {
-        return FILES_DIR . 'uploadify/' . $objectType . '/thumbs-300/' . $image;
+        return FILES_DIR . 'uploadify/' . $objectType . '/thumbs-300/' . h($image, false);
     }
 
     function getOriginalImage(string $image, string $objectType): string
     {
-        return FILES_DIR . 'uploadify/' . $objectType . '/' . $image;
+        return FILES_DIR . 'uploadify/' . $objectType . '/' . h($image, false);
     }
 
     function getThumbs280ImageMultiple(string $image): string
@@ -746,7 +751,7 @@ class MyHtmlHelper extends HtmlHelper {
 
     public function getUserProfileImageSrc(User $user, ?string $userImage): string
     {
-        $userImageSrc = '/files/uploadify/users/thumbs-150/' . $userImage;
+        $userImageSrc = '/files/uploadify/users/thumbs-150/' . h($userImage, false);
         if(empty($userImage)) {
             if (!empty($user->categories)) {
                 $categoryCount = count($user->categories);
@@ -782,7 +787,7 @@ class MyHtmlHelper extends HtmlHelper {
         $userAltText = $user->image_alt_text ?? $user->image_alt_text;
         $userImage = $user->image ?? $user->image;
         $userImageSrc = $this->getUserProfileImageSrc($user, $userImage);
-        $imageHtml = '<img alt="'.$userAltText.'"  class="rounded" src="'.$userImageSrc.'" >';
+        $imageHtml = '<img alt="'.h($userAltText, false).'"  class="rounded" src="'.$userImageSrc.'" >';
         return $imageHtml;
     }
 

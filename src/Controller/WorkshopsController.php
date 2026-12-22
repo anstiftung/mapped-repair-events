@@ -906,12 +906,7 @@ class WorkshopsController extends AppController
         $hasModifyPermissions = $this->isAdmin() || $this->Workshop->isUserInOrgaTeam($this->loggedUser, $workshop);
         $this->set('hasModifyPermissions', $hasModifyPermissions);
 
-        $event = false;
-        if (!empty($_GET['event'])) {
-            $event = explode(',', (string) $_GET['event']);
-            $event = count($event) == 2 ? $event : false;
-        }
-        $this->set('event', $event);
+        $this->set('event', $this->getEventFromQuery());
 
         $showStatistics = false;
         if (Configure::read('AppConfig.statisticsEnabled')) {
@@ -925,6 +920,22 @@ class WorkshopsController extends AppController
         $showCarbonFootprint = $workshop->show_statistics == Workshop::STATISTICS_ENABLED;
         $this->set('showCarbonFootprint', $showCarbonFootprint);
 
+    }
+
+    /**
+     * query param "event" has the format "uid,Y-m-d"
+     * @return array{0: string, 1: string}|false
+     */
+    private function getEventFromQuery(): array|false
+    {
+        $event = $this->request->getQuery('event');
+        if (!is_string($event) || !preg_match('/^(\d+),(\d{4})-(\d{2})-(\d{2})$/D', $event, $matches)) {
+            return false;
+        }
+        if (!checkdate((int) $matches[3], (int) $matches[4], (int) $matches[2])) {
+            return false;
+        }
+        return [$matches[1], $matches[2] . '-' . $matches[3] . '-' . $matches[4]];
     }
 
     private function prepareUserWorkshopActions(): Workshop

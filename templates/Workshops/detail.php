@@ -143,7 +143,7 @@ if (!$this->request->getSession()->read('isMobile')) {
 
                 if ($event) {
                     $this->element('addScript', ['script' =>
-                        JS_NAMESPACE.".Helper.showEventDetail('".json_encode($event)."', true);
+                        JS_NAMESPACE.".Helper.showEventDetail(".$this->Html->jsonForScript($this->Html->jsonForScript($event)).", true);
                     "]);
                 }
 

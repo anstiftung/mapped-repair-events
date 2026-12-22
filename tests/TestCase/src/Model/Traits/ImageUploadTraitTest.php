@@ -115,7 +115,7 @@ class ImageUploadTraitTest extends AppTestCase
         foreach (['123.jpg', '123.jpg?1700000000', '5.JPEG', '7.png', '8.gif', '9.jfif?123'] as $image) {
             $this->assertTrue($eventsTable->isValidImage($image), $image);
         }
-        foreach (['', 'abc.jpg', '123.php', '123.jpg.php', '../123.jpg', '123.jpg/../456.jpg', 'sub/123.jpg', '123.jpg ', ' 123.jpg'] as $image) {
+        foreach (['', 'abc.jpg', '123.php', '123.jpg.php', '../123.jpg', '123.jpg/../456.jpg', 'sub/123.jpg', '123.jpg ', ' 123.jpg', '123.jpg?', '123.jpg?1" onerror="alert()', '123.jpg" onerror="alert()', "123.jpg?1\n"] as $image) {
             $this->assertFalse($eventsTable->isValidImage($image), $image);
             $this->assertSame([], $eventsTable->getImageFiles($image), $image);
         }
@@ -134,6 +134,41 @@ class ImageUploadTraitTest extends AppTestCase
 
         $this->assertSame('', $event->get('image'));
         $this->assertSame('', (string) $eventsTable->get($uid)->get('image'));
+    }
+
+    public function testCopyForeignImageWithInvalidOwnImageClearsImage(): void
+    {
+        /** @var EventsTable $eventsTable */
+        $eventsTable = $this->getTableLocator()->get('Events');
+        $uid = (int) $eventsTable->find()->firstOrFail()->get('uid');
+        $eventsTable->updateAll(['image' => $uid . '.jpg" onerror="alert()'], ['uid' => $uid]);
+
+        $eventsTable->copyForeignImage($eventsTable->get($uid));
+
+        $this->assertSame('', (string) $eventsTable->get($uid)->get('image'));
+    }
+
+    public function testImageIsValidatedInEveryValidator(): void
+    {
+        $validators = [
+            'Users' => ['default', 'UserEditUser', 'UserEditAdmin', 'Registration'],
+            'Workshops' => ['default', 'admin'],
+            'Events' => ['default'],
+            'Posts' => ['default', 'admin'],
+        ];
+        foreach ($validators as $tableName => $names) {
+            $table = $this->getTableLocator()->get($tableName);
+            foreach ($names as $name) {
+                foreach (['3.jpg" onerror="alert()" x="', ['3.jpg']] as $image) {
+                    $errors = $table->getValidator($name)->validate(['image' => $image], false);
+                    $this->assertArrayHasKey('image', $errors, $tableName . ' ' . $name);
+                }
+                foreach (['', '3.jpg?1700000000'] as $image) {
+                    $errors = $table->getValidator($name)->validate(['image' => $image], false);
+                    $this->assertArrayNotHasKey('image', $errors, $tableName . ' ' . $name);
+                }
+            }
+        }
     }
 
 }

@@ -167,7 +167,7 @@ class WidgetsController extends AppController
             $customCenterCoordinates->x = $lat;
             $customCenterCoordinates->y = $lng;
             if (isset($_GET['zoomLevel'])) {
-                $customZoomLevel = $_GET['zoomLevel'];
+                $customZoomLevel = (int) $_GET['zoomLevel'];
             }
         }
 
@@ -221,12 +221,12 @@ class WidgetsController extends AppController
         $this->set('clusterInnerColor', $clusterInnerColor);
         $this->set('clusterFontColor', $clusterFontColor);
 
-        if (isset($_GET['markerSrc'])) {
+        if (isset($_GET['markerSrc']) && is_string($_GET['markerSrc'])) {
             $markerSrc = $_GET['markerSrc'];
         }
         $this->set('markerSrc', $markerSrc);
 
-        if (isset($_GET['foundMarkerSrc'])) {
+        if (isset($_GET['foundMarkerSrc']) && is_string($_GET['foundMarkerSrc'])) {
             $foundMarkerSrc = $_GET['foundMarkerSrc'];
         }
         $this->set('foundMarkerSrc', $foundMarkerSrc);
@@ -866,11 +866,11 @@ class WidgetsController extends AppController
             return $color;
         }
 
-        if (preg_match('/^[a-f0-9]{3}|[a-f0-9]{6}$/i', $color)) {
+        if (preg_match('/^([a-f0-9]{3,4}|[a-f0-9]{6}|[a-f0-9]{8})$/iD', $color)) {
             return '#'.$color;
         }
 
-        if (preg_match('/^(\#[\da-f]{3}|\#[\da-f]{6}|rgba\(((\d{1,2}|1\d\d|2([0-4]\d|5[0-5]))\s*,\s*){2}((\d{1,2}|1\d\d|2([0-4]\d|5[0-5]))\s*)(,\s*(0\.\d+|1))\)|hsla\(\s*((\d{1,2}|[1-2]\d{2}|3([0-5]\d|60)))\s*,\s*((\d{1,2}|100)\s*%)\s*,\s*((\d{1,2}|100)\s*%)(,\s*(0\.\d+|1))\)|rgb\(((\d{1,2}|1\d\d|2([0-4]\d|5[0-5]))\s*,\s*){2}((\d{1,2}|1\d\d|2([0-4]\d|5[0-5]))\s*)|hsl\(\s*((\d{1,2}|[1-2]\d{2}|3([0-5]\d|60)))\s*,\s*((\d{1,2}|100)\s*%)\s*,\s*((\d{1,2}|100)\s*%)\))/i', $color)) {
+        if (preg_match('/^(\#[\da-f]{3,4}|\#[\da-f]{6}|\#[\da-f]{8}|rgba\(((\d{1,2}|1\d\d|2([0-4]\d|5[0-5]))\s*,\s*){2}((\d{1,2}|1\d\d|2([0-4]\d|5[0-5]))\s*)(,\s*(0\.\d+|1))\)|hsla\(\s*((\d{1,2}|[1-2]\d{2}|3([0-5]\d|60)))\s*,\s*((\d{1,2}|100)\s*%)\s*,\s*((\d{1,2}|100)\s*%)(,\s*(0\.\d+|1))\)|rgb\(((\d{1,2}|1\d\d|2([0-4]\d|5[0-5]))\s*,\s*){2}((\d{1,2}|1\d\d|2([0-4]\d|5[0-5]))\s*)\)|hsl\(\s*((\d{1,2}|[1-2]\d{2}|3([0-5]\d|60)))\s*,\s*((\d{1,2}|100)\s*%)\s*,\s*((\d{1,2}|100)\s*%)\))$/iD', $color)) {
             return $color;
         }
 
