@@ -15,7 +15,11 @@ echo __('LoginPagetext');
 <a href="<?php echo $this->Html->urlNeuesPasswortAnfordern();?>">Password vergessen?</a>
 <div class="sc" style="margin-bottom:14px;"></div>
 
-<?php echo $this->Form->create(null, []); ?>
+<?php
+// login is only accepted on the exact login url, not on e.g. /users/login/
+$query = $this->request->getUri()->getQuery();
+echo $this->Form->create(null, ['url' => $this->Html->urlLogin() . ($query !== '' ? '?' . $query : '')]);
+?>
 
 <?php echo $this->Form->control('email', ['label' => __('Login: Your Email').' *']); ?>
 <div class="sc" style="margin-bottom:5px;"></div>

@@ -89,10 +89,22 @@ class Application extends BaseApplication
             'limit' => $limit,
             'window' => 15 * 60,
             'message' => 'Zu viele Anmeldeversuche. Bitte versuche es in 15 Minuten erneut.',
-            'skipCheck' => fn(ServerRequestInterface $request): bool => !($request->getMethod() === 'POST' && $request->getUri()->getPath() === '/users/login'),
-            'identifierCallback' => $type === 'email' ? fn(ServerRequestInterface $request): string => mb_strtolower(trim((string) ($request instanceof ServerRequest ? $request->getData('email') : ''))) : null,
+            // the Form authenticator only accepts this exact path (loginUrl), but any http method with a body
+            'skipCheck' => fn(ServerRequestInterface $request): bool => $request->getUri()->getPath() !== '/users/login' || empty($request->getParsedBody()),
+            'identifierCallback' => $type === 'email' ? $this->getLoginRateLimitEmail(...) : null,
             'keyGenerator' => fn(string $identifier): string => 'login_rate_limit_' . $type . '_' . hash('xxh3', $identifier),
         ]);
+    }
+
+    /**
+     * The database collation treats e.g. "jöhn" and "john" as equal, so all addresses
+     * with non-ascii characters share one limit instead of getting one per spelling.
+     */
+    private function getLoginRateLimitEmail(ServerRequestInterface $request): string
+    {
+        $email = $request instanceof ServerRequest ? $request->getData('email') : '';
+        $email = is_string($email) ? strtolower(trim($email)) : '';
+        return preg_match('/^[\x21-\x7E]*$/D', $email) === 1 ? $email : 'non-ascii';
     }
 
     /**
@@ -199,7 +211,7 @@ class Application extends BaseApplication
         ]);
 
         $service->loadAuthenticator('Authentication.Form', [
-            'url' => Configure::read('AppConfig.htmlHelper')->urlLogin(),
+            'loginUrl' => Configure::read('AppConfig.htmlHelper')->urlLogin(),
             'fields' => [PasswordIdentifier::CREDENTIAL_USERNAME => 'email'],
             'identifier' => $identifier,
         ]);
