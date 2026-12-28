@@ -76,6 +76,69 @@ class WorkshopsControllerTest extends AppTestCase
 
     }
 
+    private function getWorkshopDetailViaAjax(int $workshopUid): void
+    {
+        $this->configRequest([
+            'headers' => ['X_REQUESTED_WITH' => 'XMLHttpRequest'],
+        ]);
+        $this->get('/workshops/ajaxGetWorkshopDetail/' . $workshopUid);
+    }
+
+    public function testAjaxGetWorkshopDetailNotLoggedIn(): void
+    {
+        $this->getWorkshopDetailViaAjax(2);
+        $this->assertRedirectContains('/users/login');
+        $this->assertResponseNotContains('"workshop"');
+    }
+
+    public function testAjaxGetWorkshopDetailAsRepairhelper(): void
+    {
+        $this->loginAsRepairhelper();
+        $this->getWorkshopDetailViaAjax(2);
+        $this->assertRedirectContains('/users/login');
+    }
+
+    public function testAjaxGetWorkshopDetailAsOrgaOfOtherWorkshop(): void
+    {
+        $this->loginAsOrga();
+        $this->getWorkshopDetailViaAjax(11);
+        $this->assertRedirectContains('/users/login');
+    }
+
+    public function testAjaxGetWorkshopDetailAsOrgaOfInactiveWorkshop(): void
+    {
+        $this->getTableLocator()->get('Workshops')->updateAll(['status' => APP_OFF], ['uid' => 2]);
+        $this->loginAsOrga();
+        $this->getWorkshopDetailViaAjax(2);
+        $this->assertResponseOk();
+
+        $workshop = json_decode((string)$this->_response->getBody(), true, flags: JSON_THROW_ON_ERROR)['workshop'];
+        $this->assertSame([
+            'adresszusatz',
+            'street',
+            'zip',
+            'city',
+            'country',
+            'use_custom_coordinates',
+            'lat',
+            'lng',
+            'categories',
+        ], array_keys($workshop));
+        $this->assertSame('Berlin', $workshop['city']);
+        $this->assertSame('Deutschland', $workshop['country']['name_de']);
+        $this->assertNotEmpty($workshop['categories']);
+        $this->assertSame(['id'], array_keys($workshop['categories'][0]));
+    }
+
+    public function testAjaxGetWorkshopDetailAsAdminWithDeletedWorkshop(): void
+    {
+        $this->executeLogFileAssertions = false;
+        $this->getTableLocator()->get('Workshops')->updateAll(['status' => APP_DELETED], ['uid' => 2]);
+        $this->loginAsAdmin();
+        $this->getWorkshopDetailViaAjax(2);
+        $this->assertResponseCode(404);
+    }
+
     public function testWorkshopCalendarMarksEditableSeriesOccurrences(): void
     {
         $this->getTableLocator()->get('Events')->updateAll([

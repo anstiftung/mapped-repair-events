@@ -42,7 +42,6 @@ class WorkshopsController extends AppController
         $this->Workshop = $this->getTableLocator()->get('Workshops');
         $this->Authentication->allowUnauthenticated([
             'ajaxGetAllWorkshopsForMap',
-            'ajaxGetWorkshopDetail',
             'ajaxGetWorkshopsAndUsersForTags',
             'home',
             'cluster',
@@ -1217,10 +1216,25 @@ class WorkshopsController extends AppController
             'Countries',
             'Categories'
         ])->first();
+        if (empty($workshop)) {
+            throw new NotFoundException('workshop not found');
+        }
+
+        // only the fields that are needed to prefill the event form
         $this->set([
             'status' => 0,
             'message' => 'ok',
-            'workshop' => $workshop,
+            'workshop' => [
+                'adresszusatz' => $workshop->adresszusatz,
+                'street' => $workshop->street,
+                'zip' => $workshop->zip,
+                'city' => $workshop->city,
+                'country' => ['name_de' => $workshop->country?->name_de],
+                'use_custom_coordinates' => $workshop->use_custom_coordinates,
+                'lat' => $workshop->lat,
+                'lng' => $workshop->lng,
+                'categories' => array_map(fn($category): array => ['id' => $category->id], $workshop->categories),
+            ],
         ]);
         $this->viewBuilder()->setOption('serialize', ['status', 'message', 'workshop']);
 

@@ -48,7 +48,8 @@ class WorkshopsPolicy implements RequestPolicyInterface
 
         }
 
-        if ($request->getParam('action') == 'edit') {
+        // ajaxGetWorkshopDetail prefills the event form with data of the (possibly inactive) workshop
+        if (in_array($request->getParam('action'), ['edit', 'ajaxGetWorkshopDetail'])) {
 
             if (is_null($identity)) {
                 return false;
